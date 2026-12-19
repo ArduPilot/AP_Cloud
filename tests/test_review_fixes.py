@@ -134,3 +134,22 @@ def test_setup_link_command(tmp_path, monkeypatch, capsys):
     token = out.split("/setup/")[1].split()[0]
     with make_session_factory(make_engine(s.database_url))() as db:
         assert auth.setup_token_valid(db, token)
+
+
+def test_the_first_sign_in_starts_at_the_dashboard_not_the_page_first_asked_for(tmp_path, monkeypatch):
+    from app import auth
+    from app.routers import auth_routes
+    e = Env(tmp_path)
+
+    async def ident(request, cfg):
+        return {"issuer": "g", "subject": "me", "email": "me@x.org", "name": "Me", "email_verified": True}
+    monkeypatch.setattr(auth_routes, "identity_from_callback", ident)
+    object.__setattr__(e.app.state.settings, "oidc_client_id", "id")
+    object.__setattr__(e.app.state.settings, "oidc_client_secret", "secret")
+    c = e.client
+    assert c.get("/flights", follow_redirects=False).headers["location"] == "/login"   # remembers /flights
+    with e.sf() as db:
+        token = auth.new_setup_token(db)
+    c.get(f"/setup/{token}", follow_redirects=False)
+    r = c.get("/auth/callback", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"

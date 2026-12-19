@@ -150,6 +150,8 @@ async def callback(request: Request, db: Session = Depends(get_db)):
                             "Ask an administrator to add your email address.</p><p><a href='/'>Back</a></p>",
                             status_code=403)
     nxt = request.session.pop("next", "/")
+    if request.session.get("setup_ok"):
+        nxt = "/"  # the first sign-in, after setting the server up, starts at the Dashboard
     request.session.clear()  # new session id/CSRF after login
     request.session["uid"] = user.id
     return RedirectResponse(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/", status_code=303)
