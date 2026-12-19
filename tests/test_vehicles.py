@@ -930,3 +930,25 @@ def test_files_page_date_filters_match_upload_or_flight_date(env):
     assert "fresh.txt" not in admin.get("/files/Plane1?date_from=2099-01-01").text
     assert "fresh.txt" in admin.get("/files?date_from=2000-01-01&date_to=2099-01-01").text
     assert 'name="derived" value="1"' in admin.get("/files?derived=1").text         # the filter keeps the other choices
+
+
+def test_a_flight_of_a_pending_vehicle_comes_along_when_a_real_vehicle_claims_it(env):
+    env.upload(any_token(env), "Unknown-1", "d/1.BIN", (FIXTURES / "short.bin").read_bytes())
+    env.worker().drain(60)
+    h = env.token("Plane1")
+    env.upload(h, "Plane1", "d/notes.txt", b"hello")
+    admin = env.login(env.user("admin"))
+    with env.sf() as db:
+        log = db.scalar(select(File).where(File.path == "Unknown-1/d/1.BIN"))
+        flight_id, pending = log.flight_id, log.vehicle_id
+        assert db.get(Vehicle, pending).status == "pending" and flight_id
+        notes = db.scalar(select(File.id).where(File.path == "Plane1/d/notes.txt"))
+        plane1 = db.scalar(select(Vehicle.id).where(Vehicle.name == "Plane1"))
+    r = post_meta(admin, notes, vehicle=str(plane1), folder="d", flight=str(flight_id))
+    assert "Saved." in r.text, r.text[:300]
+    with env.sf() as db:
+        paths = {f.path for f in db.scalars(select(File))}
+        assert "Plane1/d/1.BIN" in paths and not any(p.startswith("Unknown-1/") for p in paths)
+        assert db.get(Flight, flight_id).vehicle_id == plane1
+        assert db.get(Vehicle, pending) is None                      # nothing left to confirm
+        assert {f.flight_id for f in db.scalars(select(File)) if f.path.endswith(("1.BIN", "notes.txt"))} == {flight_id}

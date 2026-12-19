@@ -74,7 +74,11 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
             db.flush()
     changed_vehicle = vehicle.id != file.vehicle_id
     whole_flight = changed_vehicle and old_flight is not None and flight_id == old_flight.id
-    if flight is not None and not whole_flight and flight.vehicle_id != vehicle.id:
+    # a flight made for a pending (not yet confirmed) vehicle may be claimed by a real one: it comes along
+    adopt = (flight is not None and not whole_flight and flight.vehicle_id != vehicle.id
+             and flight.vehicle.status == "pending" and vehicle.status != "pending")
+    flight_home = flight.vehicle if adopt else None
+    if flight is not None and not whole_flight and not adopt and flight.vehicle_id != vehicle.id:
         raise MoveError(f"Flight #{flight.id} belongs to {flight.vehicle.name}, not {vehicle.name}.")
 
     old_dir, old_name_prefix = file.folder, f"{old_vehicle.name}/"
@@ -93,22 +97,24 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
     else:
         old_flight_id = file.flight_id
 
-    if whole_flight:  # the rest of the flight changes vehicle with it (each keeps its folder)
-        mates = [m for m in old_flight.files if m not in moved]
+    carry = old_flight if whole_flight else (flight if adopt else None)
+    if carry is not None:  # the rest of the flight changes vehicle with it (each keeps its folder)
+        old_prefix = f"{(flight_home or old_vehicle).name}/"
+        mates = [m for m in carry.files if m not in moved]
         for m in list(mates):
             mates += [d for d in descendants(db, m) if d not in mates and d not in moved]
         for m in mates:
-            rest = m.path[len(old_name_prefix):] if m.path.startswith(old_name_prefix) else m.path
+            rest = m.path[len(old_prefix):] if m.path.startswith(old_prefix) else m.path
             _place(db, m, vehicle, f"{vehicle.name}/{rest}", strict=False)
         moved += mates
-        old_flight.vehicle_id = vehicle.id
-    else:
+        carry.vehicle_id = vehicle.id
+    if not whole_flight:
         file.flight_id = flight.id if flight else None
         for k in kids:
             if k.flight_id == old_flight_id:
                 k.flight_id = file.flight_id
 
-    if changed_vehicle:
+    if changed_vehicle or carry is not None:
         ids = [m.id for m in moved]
         vehiclesvc.retarget_jobs(db, list(db.scalars(select(Job).where(Job.file_id.in_(ids)))), vehicle.id)
     db.flush()
@@ -118,3 +124,5 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
                                   file.flight.end_utc if file.flight is not None else None)
     if changed_vehicle:
         vehiclesvc.drop_if_empty_pending(db, old_vehicle)
+    if flight_home is not None and flight_home.id != old_vehicle.id:
+        vehiclesvc.drop_if_empty_pending(db, flight_home)
