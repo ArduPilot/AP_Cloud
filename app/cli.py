@@ -38,6 +38,8 @@ def main(argv=None) -> int:
     sub.add_parser("list-tokens")
     sub.add_parser("oidc-reset", help="forget the sign-in client ID and secret saved on the Admin page, so the "
                                       "APCLOUD_OIDC_* environment settings apply again (if a wrong value locked everyone out)")
+    sub.add_parser("setup-link", help="print a one-time link for the first administrator to set up sign-in "
+                                      "(only while the server has no users)")
     sub.add_parser("processors", help="list discovered processors")
     rr = sub.add_parser("rerun", help="re-run processor jobs (all stale/failed, or --processor NAME [--file ID])")
     rr.add_argument("--processor")
@@ -100,6 +102,15 @@ def main(argv=None) -> int:
         with sf() as db:
             signin.clear(db)
         print("the saved sign-in settings are gone; the APCLOUD_OIDC_* environment settings apply again")
+    elif args.cmd == "setup-link":
+        from app import auth
+        with sf() as db:
+            token = auth.new_setup_token(db)  # a new link each time; the one before stops working
+        if token is None:
+            print("this server already has users: there is nothing to set up")
+            return 1
+        print(f"Open this link in a browser to set up sign-in and become the administrator:\n\n"
+              f"    {settings.base_url.rstrip('/')}/setup/{token}\n")
     elif args.cmd == "processors":
         for p in registry.processors.values():
             print(f"{p.name}\t{p.job_class}\t{' '.join(p.match)}\t{p.hash[:10]}\t{p.source}")

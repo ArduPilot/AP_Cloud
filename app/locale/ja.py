@@ -137,8 +137,11 @@ MESSAGES = {
 
     # --- sign-in setup
     "Flight logs, telemetry, video and photos for ArduPilot vehicles.": "ArduPilot機体のフライトログ、テレメトリ、映像、写真。",
-    "Sign-in is not configured. Ask an administrator, or set APCLOUD_OIDC_CLIENT_ID and APCLOUD_OIDC_CLIENT_SECRET (see the README).":
-        "ログインが設定されていません。管理者に依頼するか、APCLOUD_OIDC_CLIENT_ID と APCLOUD_OIDC_CLIENT_SECRET を設定してください(READMEを参照)。",
+    "This server has not been set up yet.": "このサーバーはまだ設定されていません。",
+    "If you installed it, run this on the server to get your one-time setup link, then open the link:":
+        "ご自身でインストールした場合は、サーバーで次のコマンドを実行して1回限りの設定リンクを表示し、そのリンクを開いてください:",
+    "With Docker:": "Docker の場合:",
+    "Otherwise, ask the administrator of this server.": "そうでない場合は、このサーバーの管理者に依頼してください。",
     "Set up sign-in": "ログインの設定",
     "This server needs to know how people sign in. Enter the client ID and secret from your Google Cloud Console, then you sign in and become the administrator.":
         "このサーバーには、ユーザーのログイン方法を設定する必要があります。Google Cloud ConsoleのクライアントIDとシークレットを入力し、ログインすると管理者になります。",

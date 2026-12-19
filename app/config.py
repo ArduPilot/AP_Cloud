@@ -155,10 +155,13 @@ class Settings:
         data_dir = Path(env.get("APCLOUD_DATA_DIR", "./data"))
         cfg: dict = {}
         for cand in (env.get("APCLOUD_CONFIG"), data_dir / "config.toml", Path("config.toml")):
-            if cand and Path(cand).is_file():
-                with open(cand, "rb") as f:
-                    cfg = tomllib.load(f)
-                break
+            try:
+                if cand and Path(cand).is_file():
+                    with open(cand, "rb") as f:
+                        cfg = tomllib.load(f)
+                    break
+            except PermissionError:  # e.g. the shell's folder is not readable by the service user: try the next place
+                continue
         values: dict = {"data_dir": data_dir}
         for f in fields(cls):
             if f.name == "data_dir":

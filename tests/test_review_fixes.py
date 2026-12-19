@@ -118,3 +118,19 @@ def test_the_flight_with_the_longest_overlap_wins(tmp_path):
         db.commit()
         got = filesvc.find_overlapping_flight(db, vid, t0, t0 + timedelta(seconds=100))
         assert got.id == 1
+
+
+def test_setup_link_command(tmp_path, monkeypatch, capsys):
+    from app import cli
+    monkeypatch.setenv("APCLOUD_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("APCLOUD_BASE_URL", "https://cloud.example.org")
+    assert cli.main(["setup-link"]) == 0
+    out = capsys.readouterr().out
+    assert "https://cloud.example.org/setup/" in out
+    from app import auth
+    from app.config import Settings
+    from app.db import make_engine, make_session_factory
+    s = Settings.load()
+    token = out.split("/setup/")[1].split()[0]
+    with make_session_factory(make_engine(s.database_url))() as db:
+        assert auth.setup_token_valid(db, token)

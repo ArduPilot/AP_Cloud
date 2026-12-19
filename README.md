@@ -20,15 +20,15 @@ Requires Docker with the Compose plugin.
 ```sh
 git clone https://github.com/ArduPilot/AP_Cloud && cd AP_Cloud
 docker compose up -d --build
-docker compose logs app | grep -A2 "one-time URL"
+docker compose exec app ap-cloud setup-link
 ```
 
 The first build also builds the video viewer (a pinned AP_CameraGimbal commit) and takes a few
 minutes. Open `https://localhost` (Caddy uses a local self-signed certificate: accept the warning).
 
 Sign-in needs a Google OAuth client ([Registering a Google OAuth client](#registering-a-google-oauth-client)).
-A new server's first page, `https://localhost`, asks for its client ID and secret; then you sign in and
-become the administrator.
+Open the link the last command printed: it asks for the client ID and secret; then you sign in and
+become the administrator. (To get a new link later, run the last command again.)
 
 Without OIDC you can still try the API: create a vehicle and token on the command line,
 
@@ -148,16 +148,7 @@ service user `apcloud`. Edit the units if yours differs.
    sudo systemctl reload caddy
    ```
 
-7. **Sign in.** The first start prints a one-time setup URL:
-
-   ```sh
-   journalctl -u ap-cloud | grep -A2 "one-time URL"
-   ```
-
-   Open it (the address in it should be your public name; if it shows another, check
-   `APCLOUD_BASE_URL`), press **Sign in** and you become the administrator.
-
-8. **The video viewer** (optional; the viewer pages are missing without it) is built from AP_CameraGimbal
+7. **The video viewer** (optional; the viewer pages are missing without it) is built from AP_CameraGimbal
    and needs Node 22 or later. Where that is installed, build it into a folder of your own and copy
    it over (or build it on another machine and copy the folder to the server):
 
@@ -168,6 +159,15 @@ service user `apcloud`. Edit the units if yours differs.
 
    Then add `APCLOUD_VIEWER_DIR=/opt/ap-cloud/viewer` to the settings file and
    `sudo systemctl restart ap-cloud`.
+
+8. **Last step: sign in.** Get your one-time setup link (the server has no users yet, so this link is the only way to become its administrator):
+
+   ```sh
+   sudo systemd-run --quiet --pipe --wait -p User=apcloud -p EnvironmentFile=/etc/ap-cloud/env -p WorkingDirectory=/var/lib/ap-cloud /opt/ap-cloud/venv/bin/ap-cloud setup-link
+   ```
+
+   Open it (the address in it should be your public name; if it shows another, check
+   `APCLOUD_BASE_URL`), press **Sign in** and you become the administrator.
 
 Useful afterwards:
 
@@ -267,12 +267,12 @@ open the client in the Console and add a new secret (and delete the old one).
 
 ### 4. Give the values to the server
 
-Start the server (see the install steps above) with no sign-in settings. It prints a one-time setup
+Start the server (see the install steps above) with no sign-in settings. It has a one-time setup link
 URL in its log; only someone who opens that URL can set sign-in up (and so become the administrator):
 
 ```sh
-docker compose logs app | grep -A2 "one-time URL"            # Docker
-journalctl -u ap-cloud | grep -A2 "one-time URL"        # systemd
+docker compose exec app ap-cloud setup-link                                                               # Docker
+sudo systemd-run --quiet --pipe --wait -p User=apcloud -p EnvironmentFile=/etc/ap-cloud/env -p WorkingDirectory=/var/lib/ap-cloud /opt/ap-cloud/venv/bin/ap-cloud setup-link   # systemd
 ```
 
 Open that URL. The page is **Set up sign-in**: paste the **client ID** and **client secret**, press
@@ -288,11 +288,11 @@ APCLOUD_OIDC_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
 APCLOUD_OIDC_CLIENT_SECRET=GOCSPX-...
 ```
 
-Then open the one-time setup URL in the log and press **Sign in**; you become the administrator:
+Then open the one-time setup link and press **Sign in**; you become the administrator:
 
 ```sh
-docker compose logs app | grep -A2 "one-time URL"            # Docker
-journalctl -u ap-cloud | grep -A2 "one-time URL"        # systemd
+docker compose exec app ap-cloud setup-link                                                               # Docker
+sudo systemd-run --quiet --pipe --wait -p User=apcloud -p EnvironmentFile=/etc/ap-cloud/env -p WorkingDirectory=/var/lib/ap-cloud /opt/ap-cloud/venv/bin/ap-cloud setup-link   # systemd
 ```
 
 Values saved on the Admin page win over the settings file. If a wrong value leaves nobody able to
@@ -300,7 +300,7 @@ sign in, remove the saved values:
 
 ```sh
 docker compose exec app ap-cloud oidc-reset             # Docker
-sudo -u apcloud env $(cat /etc/ap-cloud/env | xargs) /opt/ap-cloud/venv/bin/ap-cloud oidc-reset   # systemd
+sudo systemd-run --quiet --pipe --wait -p User=apcloud -p EnvironmentFile=/etc/ap-cloud/env -p WorkingDirectory=/var/lib/ap-cloud /opt/ap-cloud/venv/bin/ap-cloud oidc-reset   # systemd
 ```
 
 If Google shows an error instead of the sign-in page:

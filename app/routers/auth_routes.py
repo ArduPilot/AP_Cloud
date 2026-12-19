@@ -111,8 +111,8 @@ async def login(request: Request, db: Session = Depends(get_db)):
     if not cfg.configured:
         if first_run(request, db):
             return RedirectResponse("/setup/sign-in", status_code=303)
-        return HTMLResponse("<h1>Sign-in is not configured</h1><p>Ask an administrator, or open the one-time setup link "
-                            "in the server log (see the README).</p>", status_code=503)
+        return HTMLResponse("<h1>Sign-in is not configured</h1><p>Ask an administrator. (If you installed this server: run <code>ap-cloud setup-link</code> "
+                            "on it and open the link it prints.)</p>", status_code=503)
     return await get_oauth(request, cfg).idp.authorize_redirect(request, _redirect_uri(request))
 
 
