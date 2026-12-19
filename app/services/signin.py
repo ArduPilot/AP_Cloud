@@ -1,6 +1,6 @@
 """Sign-in (OpenID Connect) settings an administrator can change on the Admin page.
 
-The values come from the environment (APFS_OIDC_*) unless an administrator has saved others on the web page, which
+The values come from the environment (APCLOUD_OIDC_*) unless an administrator has saved others on the web page, which
 then take precedence. They are kept in the ``kv`` table; the client secret is encrypted with a key derived from the
 server's signing key (``secret_key``), so a copy of the database alone does not reveal it. It is never shown again
 after it is saved."""
@@ -36,7 +36,7 @@ class SignIn:
 
 
 def _fernet(settings: Settings) -> Fernet:
-    key = hashlib.sha256(b"apfs-oidc-client-secret:" + settings.secret_key.encode()).digest()
+    key = hashlib.sha256(b"apcloud-oidc-client-secret:" + settings.secret_key.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 
 

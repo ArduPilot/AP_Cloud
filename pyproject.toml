@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ap-fileserver"
+name = "ap-cloud"
 version = "0.0.1"
 description = "Self-hosted ArduPilot flight data file server"
 requires-python = ">=3.10"
@@ -29,7 +29,7 @@ dependencies = [
 test = ["pytest>=8", "tuspy>=1.0"]  # tuspy: an independent tus client the upload tests run against
 
 [project.scripts]
-ap-fileserver = "app.cli:main"
+ap-cloud = "app.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["app*"]

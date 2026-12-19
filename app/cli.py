@@ -1,4 +1,4 @@
-"""ap-fileserver command line: run the server/worker and administer vehicles, tokens and jobs."""
+"""ap-cloud command line: run the server/worker and administer vehicles, tokens and jobs."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +21,7 @@ def _env():
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="ap-fileserver")
+    ap = argparse.ArgumentParser(prog="ap-cloud")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sv = sub.add_parser("serve", help="run the web app (uvicorn)")
     sv.add_argument("--port", type=int, default=8000)
@@ -37,7 +37,7 @@ def main(argv=None) -> int:
     rt.add_argument("token_id", type=int)
     sub.add_parser("list-tokens")
     sub.add_parser("oidc-reset", help="forget the sign-in client ID and secret saved on the Admin page, so the "
-                                      "APFS_OIDC_* environment settings apply again (if a wrong value locked everyone out)")
+                                      "APCLOUD_OIDC_* environment settings apply again (if a wrong value locked everyone out)")
     sub.add_parser("processors", help="list discovered processors")
     rr = sub.add_parser("rerun", help="re-run processor jobs (all stale/failed, or --processor NAME [--file ID])")
     rr.add_argument("--processor")
@@ -99,7 +99,7 @@ def main(argv=None) -> int:
         from app.services import signin
         with sf() as db:
             signin.clear(db)
-        print("the saved sign-in settings are gone; the APFS_OIDC_* environment settings apply again")
+        print("the saved sign-in settings are gone; the APCLOUD_OIDC_* environment settings apply again")
     elif args.cmd == "processors":
         for p in registry.processors.values():
             print(f"{p.name}\t{p.job_class}\t{' '.join(p.match)}\t{p.hash[:10]}\t{p.source}")

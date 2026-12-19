@@ -16,7 +16,7 @@ from app.processors.registry import Registry
 from app.services import files as filesvc
 from app.services import uploads as up
 
-log = logging.getLogger("apfs.worker")
+log = logging.getLogger("apcloud.worker")
 
 
 class Worker:

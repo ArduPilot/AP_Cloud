@@ -14,7 +14,7 @@ def test_logs_page_shows_the_chosen_log_to_administrators_only(env, tmp_path):
     assert "secret-line" in page and "Refresh" in page and "Download" in page and "hx-trigger" not in page
     assert "older worker line" in admin.get("/logs?file=worker").text
     r = admin.get("/logs.txt?file=web&download=1")
-    assert r.headers["content-disposition"] == 'attachment; filename="apfs-web.log"' and "secret-line" in r.text
+    assert r.headers["content-disposition"] == 'attachment; filename="apcloud-web.log"' and "secret-line" in r.text
     for bad in ("../../etc/passwd", "/etc/passwd", "web.log", ""):          # an unknown name shows the first log, never a file
         assert "root:" not in admin.get("/logs.txt", params={"file": bad}).text
     member = env.login(env.user("member"))
@@ -26,7 +26,7 @@ def test_setup_writes_the_process_log_to_a_file(env, tmp_path):
     settings = env.app.state.settings.with_overrides(log_dir=str(tmp_path / "logs"))
     logsvc.setup(settings, "web")
     logsvc.setup(settings, "web")   # twice does not log every line twice
-    logging.getLogger("apfs.test").info("hello from the test")
+    logging.getLogger("apcloud.test").info("hello from the test")
     text = (tmp_path / "logs" / "web.log").read_text()
     assert text.count("hello from the test") == 1
     root = logging.getLogger()

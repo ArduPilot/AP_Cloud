@@ -1,7 +1,7 @@
-"""Settings from environment variables (APFS_*) and an optional config.toml.
+"""Settings from environment variables (APCLOUD_*) and an optional config.toml.
 
 Precedence: environment > config.toml > defaults.  The config file is read from
-``$APFS_CONFIG`` or ``<data_dir>/config.toml`` or ``./config.toml``.
+``$APCLOUD_CONFIG`` or ``<data_dir>/config.toml`` or ``./config.toml``.
 """
 from __future__ import annotations
 
@@ -138,7 +138,7 @@ class Settings:
         data_dir = Path(s.data_dir)
         updates = {"data_dir": data_dir}
         if not s.database_url:
-            updates["database_url"] = f"sqlite:///{(data_dir / 'ap_fileserver.sqlite3').resolve()}"
+            updates["database_url"] = f"sqlite:///{(data_dir / 'ap_cloud.sqlite3').resolve()}"
         if not s.secret_key:
             data_dir.mkdir(parents=True, exist_ok=True)
             key_file = data_dir / "secret_key"
@@ -152,9 +152,9 @@ class Settings:
     @classmethod
     def load(cls, env: dict | None = None) -> "Settings":
         env = os.environ if env is None else env
-        data_dir = Path(env.get("APFS_DATA_DIR", "./data"))
+        data_dir = Path(env.get("APCLOUD_DATA_DIR", "./data"))
         cfg: dict = {}
-        for cand in (env.get("APFS_CONFIG"), data_dir / "config.toml", Path("config.toml")):
+        for cand in (env.get("APCLOUD_CONFIG"), data_dir / "config.toml", Path("config.toml")):
             if cand and Path(cand).is_file():
                 with open(cand, "rb") as f:
                     cfg = tomllib.load(f)
@@ -163,7 +163,7 @@ class Settings:
         for f in fields(cls):
             if f.name == "data_dir":
                 continue
-            raw = env.get("APFS_" + f.name.upper(), cfg.get(f.name))
+            raw = env.get("APCLOUD_" + f.name.upper(), cfg.get(f.name))
             if raw is None or raw == "":
                 continue
             if f.type in ("bool",):

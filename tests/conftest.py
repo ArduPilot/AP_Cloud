@@ -31,7 +31,7 @@ def tus_metadata(items: dict) -> str:
 
 class Env:
     def __init__(self, tmp_path, **overrides):
-        self.settings = Settings.load({"APFS_DATA_DIR": str(tmp_path / "data")}).with_overrides(
+        self.settings = Settings.load({"APCLOUD_DATA_DIR": str(tmp_path / "data")}).with_overrides(
             secret_key=SECRET, base_url="http://testserver", **overrides)
         self.app = create_app(self.settings, create_all=True)
         self.client = TestClient(self.app)
@@ -67,7 +67,7 @@ class Env:
         csrf = "csrf-token-for-tests"
         data = base64.b64encode(json.dumps({"uid": uid, "csrf": csrf}).encode())
         c = TestClient(self.app)
-        c.cookies.set("apfs_session", TimestampSigner(SECRET).sign(data).decode())
+        c.cookies.set("apcloud_session", TimestampSigner(SECRET).sign(data).decode())
         c.csrf = csrf
         return c
 

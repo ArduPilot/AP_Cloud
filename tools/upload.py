@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Reference client for the AP_FileServer upload API (stdlib only).
+"""Reference client for the AP_Cloud upload API (stdlib only).
 
 Speaks tus 1.0 (https://tus.io), the standard resumable-upload protocol: skip if the server already
 has the file, create an upload, send chunks, resume after a dropout, verify. Also usable from
 SupportProxy-style scripts.
 
-  APFS_URL=https://files.example.com APFS_TOKEN=apfs_... \
+  APCLOUD_URL=https://files.example.com APCLOUD_TOKEN=apcloud_... \
       tools/upload.py flight.bin --folder Plane1/2026-06-01
 
 Watch mode: drop files into one folder and they are uploaded, then left in place.
@@ -14,7 +14,7 @@ Watch mode: drop files into one folder and they are uploaded, then left in place
 
 Everything goes to one folder on the server (default "Unknown", an unknown-vehicle token creates it as a
 pending vehicle; logs whose autopilot is already known are filed under that vehicle automatically).
-Uploaded files are remembered in <dir>/.apfs-uploaded.json, so each is sent once.
+Uploaded files are remembered in <dir>/.apcloud-uploaded.json, so each is sent once.
 
 Exit status: 0 ok/skipped, 2 rejected (the file cannot be accepted), 1 failed (retry later,
 or fix the token/settings).
@@ -184,7 +184,7 @@ def watch(a):
     directory = Path(a.watch).expanduser()
     if not directory.is_dir():
         sys.exit(f"{directory} is not a folder")
-    record = directory / ".apfs-uploaded.json"
+    record = directory / ".apcloud-uploaded.json"
     try:
         state = json.loads(record.read_text())
     except (OSError, ValueError):
@@ -212,13 +212,13 @@ def main():
     ap.add_argument("--interval", type=float, default=10, help="seconds between looks at DIR (default 10)")
     ap.add_argument("--settle", type=float, default=5, help="a file must be unchanged this many seconds (default 5)")
     ap.add_argument("--once", action="store_true", help="with --watch: look once, upload and exit")
-    ap.add_argument("--url", default=os.environ.get("APFS_URL", "http://localhost:8000"))
-    ap.add_argument("--token", default=os.environ.get("APFS_TOKEN") or os.environ.get("APFS_UPLOAD_TOKEN"))
+    ap.add_argument("--url", default=os.environ.get("APCLOUD_URL", "http://localhost:8000"))
+    ap.add_argument("--token", default=os.environ.get("APCLOUD_TOKEN") or os.environ.get("APCLOUD_UPLOAD_TOKEN"))
     ap.add_argument("--metadata", default="{}", help="JSON object, e.g. '{\"recording_start_utc\": \"...\"}'")
     ap.add_argument("--chunk-mib", type=int, default=8)
     a = ap.parse_args()
     if not a.token:
-        sys.exit("set APFS_TOKEN or pass --token")
+        sys.exit("set APCLOUD_TOKEN or pass --token")
     if a.watch:
         return watch(a)
     if not a.files or not a.folder:

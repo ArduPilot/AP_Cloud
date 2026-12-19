@@ -14,9 +14,9 @@ from tests.conftest import FIXTURES, Env
 
 
 def grid_config(html: str, grid_id: str) -> dict:
-    """The options a page hands to its apfsGrid (see static/grid.js)."""
+    """The options a page hands to its apcloudGrid (see static/grid.js)."""
     import re
-    m = re.search(r'apfsGrid\(document.getElementById\("%s"\), (\{.*\})\);</script>' % re.escape(grid_id), html)
+    m = re.search(r'apcloudGrid\(document.getElementById\("%s"\), (\{.*\})\);</script>' % re.escape(grid_id), html)
     assert m, f"no grid {grid_id!r} on the page"
     return json.loads(m.group(1))
 
@@ -38,11 +38,11 @@ def test_migrations_match_models(tmp_path):
 def test_config_env_toml_precedence(tmp_path):
     (tmp_path / "config.toml").write_text('base_url = "https://files.example.com"\nlight_concurrency = 5\n'
                                           'cors_origins = ["https://a.example"]\n')
-    s = Settings.load({"APFS_DATA_DIR": str(tmp_path), "APFS_LIGHT_CONCURRENCY": "3", "APFS_HEAVY_ENABLED": "true"})
+    s = Settings.load({"APCLOUD_DATA_DIR": str(tmp_path), "APCLOUD_LIGHT_CONCURRENCY": "3", "APCLOUD_HEAVY_ENABLED": "true"})
     assert s.base_url == "https://files.example.com" and s.light_concurrency == 3 and s.heavy_enabled is True
     assert s.all_cors_origins == ["https://files.example.com", "https://plot.ardupilot.org", "https://a.example"]
     assert s.https and s.database_url.startswith("sqlite:///") and len(s.secret_key) > 30
-    assert Settings.load({"APFS_DATA_DIR": str(tmp_path)}).secret_key == s.secret_key  # persisted
+    assert Settings.load({"APCLOUD_DATA_DIR": str(tmp_path)}).secret_key == s.secret_key  # persisted
 
 
 def test_s3_storage_with_stub_client(tmp_path):
@@ -54,7 +54,7 @@ def test_s3_storage_with_stub_client(tmp_path):
         def head_object(self, Bucket, Key): return {"ContentLength": 3}
         def generate_presigned_url(self, op, Params, ExpiresIn): return f"https://s3.example/{Params['Key']}?d={Params['ResponseContentDisposition']}"
 
-    s = Settings.load({"APFS_DATA_DIR": str(tmp_path), "APFS_S3_BUCKET": "bkt", "APFS_S3_PREFIX": "pre"})
+    s = Settings.load({"APCLOUD_DATA_DIR": str(tmp_path), "APCLOUD_S3_BUCKET": "bkt", "APCLOUD_S3_PREFIX": "pre"})
     st = S3Storage(s, client=Stub())
     src = tmp_path / "f"
     src.write_bytes(b"abc")

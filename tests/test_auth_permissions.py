@@ -20,7 +20,7 @@ def test_tokens_are_stored_hashed_and_revocable_via_ui(env):
     assert r.url.fragment == "cloud-upload"  # the redirect scrolls to the section holding the token
     assert r.text.index("Create upload token") < r.text.index('class="token"')  # shown below the button
     plain = r.text.split('class="token"')[1].split("<code>")[1].split("</code>")[0]
-    assert plain.startswith("apfs_")
+    assert plain.startswith("apcloud_")
     with env.sf() as db:
         t = db.scalar(select(UploadToken))
         assert t.token_hash == hash_token(plain) and plain not in (t.token_hash, t.label)
@@ -83,7 +83,7 @@ def test_session_cookie_flags(env):
     env.user("admin")  # with a user but no sign-in configured it is an error page, not a setup page anyone may use
     assert env.client.get("/login").status_code == 503
     mw = [m for m in env.app.user_middleware if m.cls.__name__ == "SessionMiddleware"][0]
-    assert mw.kwargs["same_site"] == "lax" and mw.kwargs["session_cookie"] == "apfs_session"
+    assert mw.kwargs["same_site"] == "lax" and mw.kwargs["session_cookie"] == "apcloud_session"
 
 
 def test_signed_links():

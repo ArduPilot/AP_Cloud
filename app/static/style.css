@@ -84,7 +84,7 @@ dl.facts dt { font-weight:600; } dl.facts dd { margin:0; }
 .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.9em; }
 
 /* Tabulator, tuned to the rest of the page */
-.apfs-grid { margin:.6rem 0; font-size:.92rem; border-color:var(--line); }
+.apcloud-grid { margin:.6rem 0; font-size:.92rem; border-color:var(--line); }
 .tabulator { border:1px solid var(--line); border-radius:4px; background:#fff; }
 .tabulator .tabulator-header { background:#eee; border-bottom:1px solid var(--line); }
 .tabulator .tabulator-header .tabulator-col { background:#eee; border-right:1px solid #ddd; }

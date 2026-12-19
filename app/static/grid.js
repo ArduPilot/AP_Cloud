@@ -1,6 +1,6 @@
 /* One grid for the whole app: Tabulator in "fitColumns" layout, the same component WebTools/LogFinder uses.
 
-   apfsGrid(element, {filterValues?: {field: text}, data, columns, filters?, panel?, height?, maxHeight?, pageSize?, selectedId?, placeholder?, sort?})
+   apcloudGrid(element, {filterValues?: {field: text}, data, columns, filters?, panel?, height?, maxHeight?, pageSize?, selectedId?, placeholder?, sort?})
 
    Column specs are plain JSON from the server:
      {title, field, type, href?, width?}
@@ -114,7 +114,7 @@
     if (f) f.classList.add("dirty");
   });
 
-  window.apfsGrid = function (el, opts) {
+  window.apcloudGrid = function (el, opts) {
     let selected = opts.selectedId != null ? opts.selectedId : null;
     let seq = 0;
     const cfg = {

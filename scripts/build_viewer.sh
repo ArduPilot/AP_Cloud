@@ -1,10 +1,10 @@
 #!/bin/sh
 # Builds the video viewer (source is in AP_CameraGimbal, not vendored here) at the commit the Dockerfile pins
-# and copies it to the directory given (default /opt/ap-fileserver/viewer; point APFS_VIEWER_DIR at it).
+# and copies it to the directory given (default /opt/ap-cloud/viewer; point APCLOUD_VIEWER_DIR at it).
 # Needs git, node and npm (Node 22 or later).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-dest=${1:-/opt/ap-fileserver/viewer}
+dest=${1:-/opt/ap-cloud/viewer}
 repo=$(sed -n 's/^ARG VIEWER_REPO=//p' "$here/Dockerfile")
 commit=$(sed -n 's/^ARG VIEWER_COMMIT=//p' "$here/Dockerfile")
 [ -n "$repo" ] && [ -n "$commit" ] || { echo "cannot read VIEWER_REPO / VIEWER_COMMIT from the Dockerfile" >&2; exit 1; }

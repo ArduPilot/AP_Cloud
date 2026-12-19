@@ -10,7 +10,7 @@ from importlib import import_module
 
 LANGUAGES = {"en": "English", "ja": "日本語"}  # code -> its own name, shown in the drop-down
 COOKIE = "lang"
-_current: ContextVar[str] = ContextVar("apfs_language", default="en")
+_current: ContextVar[str] = ContextVar("apcloud_language", default="en")
 _catalogs: dict[str, dict[str, str]] = {}
 
 
@@ -36,7 +36,7 @@ def t(text: str, **values) -> str:
     return out.format(**values) if values else out
 
 
-# the texts the browser scripts show; base.html hands the current language's version to them as window.APFS_T
+# the texts the browser scripts show; base.html hands the current language's version to them as window.APCLOUD_T
 JS_TEXTS = ("filter", "Nothing to show", "Could not load the details.", "Street map", "Satellite", "Terrain",
             "No track recorded for this flight.", "Drag to resize the map", "Copied")
 

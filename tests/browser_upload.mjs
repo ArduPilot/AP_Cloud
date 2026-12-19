@@ -69,7 +69,7 @@ const keys = [];
 globalThis.localStorage.setItem = (k) => keys.push(k);
 fault = (m) => (m === "PATCH" ? "drop" : null);
 try { await uploadOne(new File([content(400_000, 7)], "k.bin"), "Plane1/Unknown-K", bar, {}); } catch (e) { /* the drop */ }
-check(keys.length === 1 && keys[0].startsWith("apfs-upload:none:"), `key ${keys[0]}`);
+check(keys.length === 1 && keys[0].startsWith("apcloud-upload:none:"), `key ${keys[0]}`);
 
 // 4. the same content again is "already stored", including when the name was suffixed by a conflict
 fault = null;

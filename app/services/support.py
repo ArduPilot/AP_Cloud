@@ -50,7 +50,7 @@ def web_url(settings: Settings) -> str:
 
 
 def _fernet(settings: Settings) -> Fernet:
-    key = hashlib.sha256(b"apfs-support-passphrase:" + settings.secret_key.encode()).digest()
+    key = hashlib.sha256(b"apcloud-support-passphrase:" + settings.secret_key.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 
 
@@ -90,7 +90,7 @@ def _free_slot(db: Session, settings: Settings) -> int:
         video = [settings.support_video_base + VIDEO_PORTS_PER_VEHICLE * i + k for k in range(VIDEO_PORTS_PER_VEHICLE)]
         if not used & {port1, port1 + ENGINEER_PORT_OFFSET, *video}:
             return i
-    raise SupportError("no free SupportProxy ports left: raise APFS_SUPPORT_PORT_COUNT (and open the firewall)")
+    raise SupportError("no free SupportProxy ports left: raise APCLOUD_SUPPORT_PORT_COUNT (and open the firewall)")
 
 
 def _name(vehicle: Vehicle) -> str:

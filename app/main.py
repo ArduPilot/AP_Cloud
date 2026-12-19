@@ -19,7 +19,7 @@ from app.processors.registry import Registry
 from app.services import uploads as up
 from app.storage import get_storage
 
-log = logging.getLogger("apfs")
+log = logging.getLogger("apcloud")
 PKG = Path(__file__).resolve().parent
 
 
@@ -49,7 +49,7 @@ def create_app(settings: Settings | None = None, *, run_migrations: bool = True,
                         settings.base_url.rstrip("/"), token)
         yield
 
-    app = FastAPI(title="AP_FileServer", version=__version__, lifespan=lifespan,
+    app = FastAPI(title="AP_Cloud", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.session_factory = session_factory
@@ -60,7 +60,7 @@ def create_app(settings: Settings | None = None, *, run_migrations: bool = True,
                        allow_headers=["Range", "Authorization", "Content-Type"], allow_credentials=False,
                        expose_headers=["Accept-Ranges", "Content-Range", "Content-Length", "Content-Disposition"],
                        max_age=3600)
-    app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="apfs_session",
+    app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="apcloud_session",
                        max_age=14 * 24 * 3600, same_site="lax", https_only=settings.https)
 
     @app.middleware("http")
@@ -98,13 +98,13 @@ def create_app(settings: Settings | None = None, *, run_migrations: bool = True,
         def _missing(rest: str = ""):
             return HTMLResponse(missing_html, status_code=404)
 
-    mount_site("/viewer", settings.viewer_dir, "APFS_VIEWER_DIR", "viewer", "/app/viewer",
+    mount_site("/viewer", settings.viewer_dir, "APCLOUD_VIEWER_DIR", "viewer", "/app/viewer",
                "<h1>Video viewer not installed</h1><p>The Docker image bundles it. Otherwise build "
                "AP_CameraGimbal/tools/viewer (<code>VIEWER_BASE_PATH=/viewer/ npm run build</code>) and set "
-               "<code>APFS_VIEWER_DIR</code> to its <code>dist/</code> folder. See the README.</p>")
-    mount_site("/websplat", settings.websplat_dir, "APFS_WEBSPLAT_DIR", "websplat", "/app/websplat",
+               "<code>APCLOUD_VIEWER_DIR</code> to its <code>dist/</code> folder. See the README.</p>")
+    mount_site("/websplat", settings.websplat_dir, "APCLOUD_WEBSPLAT_DIR", "websplat", "/app/websplat",
                "<h1>WebSplat not installed</h1><p>Build AP_CameraGimbal/tools/GaussianSplat/WebSplat "
-               "(<code>app/scripts/deploy.sh</code>) and set <code>APFS_WEBSPLAT_DIR</code> to the release folder "
+               "(<code>app/scripts/deploy.sh</code>) and set <code>APCLOUD_WEBSPLAT_DIR</code> to the release folder "
                "it prints (or copy it to <code>/data/websplat</code>). See the README.</p>")
 
     @app.get("/healthz", include_in_schema=False)

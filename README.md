@@ -1,4 +1,4 @@
-# AP_FileServer
+# AP_Cloud
 
 A self-hosted data server for ArduPilot vehicles. It stores flight logs (`.bin`), telemetry logs
 (`.tlog`), video, photos and derived files (e.g. Gaussian splats), organises them by vehicle and
@@ -18,7 +18,7 @@ Licence: GPLv3.
 Requires Docker with the Compose plugin.
 
 ```sh
-git clone https://github.com/ArduPilot/AP_FileServer && cd AP_FileServer
+git clone https://github.com/ArduPilot/AP_Cloud && cd AP_Cloud
 docker compose up -d --build
 docker compose logs app | grep -A2 "one-time URL"
 ```
@@ -33,22 +33,22 @@ become the administrator.
 Without OIDC you can still try the API: create a vehicle and token on the command line,
 
 ```sh
-docker compose exec app ap-fileserver create-vehicle Plane1
-APFS_URL=https://localhost APFS_TOKEN=<token> python3 tools/upload.py flight.bin --folder Plane1
+docker compose exec app ap-cloud create-vehicle Plane1
+APCLOUD_URL=https://localhost APCLOUD_TOKEN=<token> python3 tools/upload.py flight.bin --folder Plane1
 ```
 
 (`tools/upload.py` is a stdlib-only reference client; `tools/upload.py --watch ~/Logs` keeps uploading whatever is dropped into that one folder (to a pending *Unknown* vehicle unless the autopilot is known) and sends each file once; it skips files the server already has,
 resumes after a dropout and verifies the SHA-256.) Use `http://localhost:8000` with a plain
-`ap-fileserver serve` for development without Caddy.
+`ap-cloud serve` for development without Caddy.
 
 ### Development
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[test]'          # Python 3.10+ works; the Docker image uses 3.12
-export APFS_DATA_DIR=./data APFS_BASE_URL=http://localhost:8000
-ap-fileserver serve &             # migrates the database, prints the setup URL
-ap-fileserver worker              # in a second terminal: runs processors
+export APCLOUD_DATA_DIR=./data APCLOUD_BASE_URL=http://localhost:8000
+ap-cloud serve &             # migrates the database, prints the setup URL
+ap-cloud worker              # in a second terminal: runs processors
 pytest
 ```
 
@@ -70,14 +70,14 @@ Both need:
 2. A DNS name pointing at the VM's public IP (use a static/elastic IP).
 3. A Google OAuth client for sign-in ([below](#registering-a-google-oauth-client)).
 
-`APFS_BASE_URL` must be the exact public URL, for example `https://files.example.org`: it is used
+`APCLOUD_BASE_URL` must be the exact public URL, for example `https://files.example.org`: it is used
 for OIDC redirects, upload URLs and signed links.
 
 ### Installing with systemd (Ubuntu 24.04 / Debian 12)
 
 The commands assume the layout the unit files in [`systemd/`](systemd) expect: program in
-`/opt/ap-fileserver`, data in `/var/lib/ap-fileserver`, settings in `/etc/ap-fileserver/env`, a
-service user `apfs`. Edit the units if yours differs.
+`/opt/ap-cloud`, data in `/var/lib/ap-cloud`, settings in `/etc/ap-cloud/env`, a
+service user `apcloud`. Edit the units if yours differs.
 
 1. **Packages.** `ffmpeg` makes video thumbnails; `util-linux` lets processors run without network
    access; Caddy is the web server in front (it gets and renews the HTTPS certificate by itself).
@@ -91,35 +91,35 @@ service user `apfs`. Edit the units if yours differs.
    into its own Python environment:
 
    ```sh
-   git clone https://github.com/ArduPilot/AP_FileServer ~/AP_FileServer
-   cd ~/AP_FileServer
-   sudo python3 -m venv /opt/ap-fileserver/venv
-   sudo /opt/ap-fileserver/venv/bin/pip install .
-   sudo cp -R processors /opt/ap-fileserver/processors
+   git clone https://github.com/ArduPilot/AP_Cloud ~/AP_Cloud
+   cd ~/AP_Cloud
+   sudo python3 -m venv /opt/ap-cloud/venv
+   sudo /opt/ap-cloud/venv/bin/pip install .
+   sudo cp -R processors /opt/ap-cloud/processors
    ```
 
 3. **Create the service user and data folder.**
 
    ```sh
-   sudo adduser --system --group --home /var/lib/ap-fileserver apfs
+   sudo adduser --system --group --home /var/lib/ap-cloud apcloud
    ```
 
-4. **Write the settings** to `/etc/ap-fileserver/env`. This file holds the Google client secret, so
+4. **Write the settings** to `/etc/ap-cloud/env`. This file holds the Google client secret, so
    only root and the service may read it:
 
    ```sh
-   sudo install -d -m 755 /etc/ap-fileserver
-   sudo install -m 640 -o root -g apfs /dev/null /etc/ap-fileserver/env
-   sudo nano /etc/ap-fileserver/env
+   sudo install -d -m 755 /etc/ap-cloud
+   sudo install -m 640 -o root -g apcloud /dev/null /etc/ap-cloud/env
+   sudo nano /etc/ap-cloud/env
    ```
 
    ```sh
-   APFS_DATA_DIR=/var/lib/ap-fileserver
-   APFS_SHIPPED_PROCESSORS_DIR=/opt/ap-fileserver/processors
-   APFS_BASE_URL=https://files.example.org
-   APFS_OIDC_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
-   APFS_OIDC_CLIENT_SECRET=GOCSPX-...
-   APFS_SIGNUP_POLICY=invite
+   APCLOUD_DATA_DIR=/var/lib/ap-cloud
+   APCLOUD_SHIPPED_PROCESSORS_DIR=/opt/ap-cloud/processors
+   APCLOUD_BASE_URL=https://files.example.org
+   APCLOUD_OIDC_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
+   APCLOUD_OIDC_CLIENT_SECRET=GOCSPX-...
+   APCLOUD_SIGNUP_POLICY=invite
    ```
 
    One `NAME=value` per line, with no quotes, no spaces around `=` and no comment after a value.
@@ -129,13 +129,13 @@ service user `apfs`. Edit the units if yours differs.
 5. **Install the two services and start them.**
 
    ```sh
-   sudo cp systemd/ap-fileserver.service systemd/ap-fileserver-worker.service /etc/systemd/system/
+   sudo cp systemd/ap-cloud.service systemd/ap-cloud-worker.service /etc/systemd/system/
    sudo systemctl daemon-reload
-   sudo systemctl enable --now ap-fileserver ap-fileserver-worker
-   systemctl status ap-fileserver ap-fileserver-worker
+   sudo systemctl enable --now ap-cloud ap-cloud-worker
+   systemctl status ap-cloud ap-cloud-worker
    ```
 
-   `ap-fileserver` is the web app; it listens only on `127.0.0.1:8000`. `ap-fileserver-worker`
+   `ap-cloud` is the web app; it listens only on `127.0.0.1:8000`. `ap-cloud-worker`
    runs the processors on new files. They are separate so that one can be restarted without
    stopping the other.
 
@@ -151,11 +151,11 @@ service user `apfs`. Edit the units if yours differs.
 7. **Sign in.** The first start prints a one-time setup URL:
 
    ```sh
-   journalctl -u ap-fileserver | grep -A2 "one-time URL"
+   journalctl -u ap-cloud | grep -A2 "one-time URL"
    ```
 
    Open it (the address in it should be your public name; if it shows another, check
-   `APFS_BASE_URL`), press **Sign in** and you become the administrator.
+   `APCLOUD_BASE_URL`), press **Sign in** and you become the administrator.
 
 8. **The video viewer** (optional; the viewer pages are missing without it) is built from AP_CameraGimbal
    and needs Node 22 or later. Where that is installed, build it into a folder of your own and copy
@@ -163,28 +163,28 @@ service user `apfs`. Edit the units if yours differs.
 
    ```sh
    sh scripts/build_viewer.sh ~/viewer-dist
-   sudo rm -rf /opt/ap-fileserver/viewer && sudo cp -R ~/viewer-dist /opt/ap-fileserver/viewer
+   sudo rm -rf /opt/ap-cloud/viewer && sudo cp -R ~/viewer-dist /opt/ap-cloud/viewer
    ```
 
-   Then add `APFS_VIEWER_DIR=/opt/ap-fileserver/viewer` to the settings file and
-   `sudo systemctl restart ap-fileserver`.
+   Then add `APCLOUD_VIEWER_DIR=/opt/ap-cloud/viewer` to the settings file and
+   `sudo systemctl restart ap-cloud`.
 
 Useful afterwards:
 
 ```sh
-journalctl -u ap-fileserver -f             # web app log
-journalctl -u ap-fileserver-worker -f      # processor log
-sudo systemctl restart ap-fileserver       # after changing /etc/ap-fileserver/env
+journalctl -u ap-cloud -f             # web app log
+journalctl -u ap-cloud-worker -f      # processor log
+sudo systemctl restart ap-cloud       # after changing /etc/ap-cloud/env
 sh scripts/update_server.sh                # update: git pull, reinstall, restart (add --viewer to rebuild the viewer)
 ```
 
 Everything that matters (the database, the uploaded files, the signing key) is in
-`/var/lib/ap-fileserver`; back that folder up (see [Backups](#backups)).
+`/var/lib/ap-cloud`; back that folder up (see [Backups](#backups)).
 
 ### Installing with Docker
 
 1. Install Docker with the Compose plugin.
-2. `cp .env.example .env` and set `APFS_DOMAIN`, `APFS_BASE_URL=https://<domain>` and the OIDC
+2. `cp .env.example .env` and set `APCLOUD_DOMAIN`, `APCLOUD_BASE_URL=https://<domain>` and the OIDC
    client ID/secret.
 3. `docker compose up -d --build`. Caddy obtains a Let's Encrypt certificate automatically.
 4. `docker compose logs app`, open the setup URL, sign in.
@@ -209,19 +209,19 @@ Everything in the Cloud Console lives in a *project*. Make a new one for this se
 2. At the top left, to the right of the "Google Cloud" logo, click the **project picker** (it shows
    the current project's name, or "Select a project").
 3. In the window that opens, click **New project**.
-4. Project name: for example `AP FileServer`. Leave *Organization* and *Location* as they are.
+4. Project name: for example `AP Cloud`. Leave *Organization* and *Location* as they are.
    Click **Create**.
 5. Wait a few seconds, then click the project picker again and **select the new project**. Its name
    must show at the top of the page; the pages below only work for the selected project.
 
 ### 2. Set up the consent screen
 
-This is the page people see when Google asks "Sign in to *AP FileServer*?".
+This is the page people see when Google asks "Sign in to *AP Cloud*?".
 
 1. Open <https://console.cloud.google.com/apis/credentials/consent>. (Or: the navigation menu at the
    top left → **APIs & Services** → **OAuth consent screen**.)
 2. A new project shows a **Get started** button. Click it.
-3. *App information*: **App name** `AP FileServer` (people see this), **User support email** your
+3. *App information*: **App name** `AP Cloud` (people see this), **User support email** your
    own address (pick it from the list). Click **Next**.
 4. *Audience*: choose **External** (it just means "any Google account", which is what you want
    unless everyone is in one Google Workspace organisation). Click **Next**.
@@ -245,11 +245,11 @@ This is the page people see when Google asks "Sign in to *AP FileServer*?".
 2. Click **Create credentials** at the top and choose **OAuth client ID**. (Newer layout: **Create
    client**.)
 3. **Application type**: choose **Web application**.
-4. **Name**: `AP FileServer web`. This is only a label for you.
+4. **Name**: `AP Cloud web`. This is only a label for you.
 5. Leave **Authorised JavaScript origins** empty.
 6. Under **Authorised redirect URIs** click **Add URI** and enter exactly
    `https://<your-domain>/auth/callback`, for example `https://files.example.org/auth/callback`.
-   The address must be the same as `APFS_BASE_URL` followed by `/auth/callback`: the same
+   The address must be the same as `APCLOUD_BASE_URL` followed by `/auth/callback`: the same
    `https://`, the same name, no trailing slash, no extra path.
    * For a trial on your own computer add **both** `https://localhost/auth/callback` (what
      `docker compose up` serves) and `http://localhost:8000/auth/callback` (running the app
@@ -272,7 +272,7 @@ URL in its log; only someone who opens that URL can set sign-in up (and so becom
 
 ```sh
 docker compose logs app | grep -A2 "one-time URL"            # Docker
-journalctl -u ap-fileserver | grep -A2 "one-time URL"        # systemd
+journalctl -u ap-cloud | grep -A2 "one-time URL"        # systemd
 ```
 
 Open that URL. The page is **Set up sign-in**: paste the **client ID** and **client secret**, press
@@ -280,41 +280,41 @@ Open that URL. The page is **Set up sign-in**: paste the **client ID** and **cli
 administrators can change them under **Admin → Sign-in**; the secret is stored encrypted and never
 shown again (leave the box blank to keep it).
 
-To set them in the settings file instead (`.env` for Docker, `/etc/ap-fileserver/env` for systemd),
+To set them in the settings file instead (`.env` for Docker, `/etc/ap-cloud/env` for systemd),
 before the first start:
 
 ```sh
-APFS_OIDC_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
-APFS_OIDC_CLIENT_SECRET=GOCSPX-...
+APCLOUD_OIDC_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
+APCLOUD_OIDC_CLIENT_SECRET=GOCSPX-...
 ```
 
 Then open the one-time setup URL in the log and press **Sign in**; you become the administrator:
 
 ```sh
 docker compose logs app | grep -A2 "one-time URL"            # Docker
-journalctl -u ap-fileserver | grep -A2 "one-time URL"        # systemd
+journalctl -u ap-cloud | grep -A2 "one-time URL"        # systemd
 ```
 
 Values saved on the Admin page win over the settings file. If a wrong value leaves nobody able to
 sign in, remove the saved values:
 
 ```sh
-docker compose exec app ap-fileserver oidc-reset             # Docker
-sudo -u apfs env $(cat /etc/ap-fileserver/env | xargs) /opt/ap-fileserver/venv/bin/ap-fileserver oidc-reset   # systemd
+docker compose exec app ap-cloud oidc-reset             # Docker
+sudo -u apcloud env $(cat /etc/ap-cloud/env | xargs) /opt/ap-cloud/venv/bin/ap-cloud oidc-reset   # systemd
 ```
 
 If Google shows an error instead of the sign-in page:
 
 | Message | Cause |
 | --- | --- |
-| *Error 400: redirect_uri_mismatch* | The redirect URI in step 3 is not exactly `APFS_BASE_URL` + `/auth/callback`. Open the client in the Console and compare character by character (https vs http, trailing slash, `www.`). Changes can take a few minutes to apply. |
+| *Error 400: redirect_uri_mismatch* | The redirect URI in step 3 is not exactly `APCLOUD_BASE_URL` + `/auth/callback`. Open the client in the Console and compare character by character (https vs http, trailing slash, `www.`). Changes can take a few minutes to apply. |
 | *Error 403: access_denied* or "has not completed the Google verification process" | The app is in Testing and your account is not a test user (step 2.8), or you pressed Cancel. |
 | *Error 401: invalid_client* | The client ID or secret in `.env` is wrong or was copied with a space; the container must be restarted after editing `.env`. |
 | The sign-in page appears, then this server says you may not sign in | Google accepted you; the server's own list did not. Use the setup URL for the first person, then the **Admin** page (below). |
 
 Other providers use the same three settings with a different issuer URL:
 
-| Provider | `APFS_OIDC_ISSUER` |
+| Provider | `APCLOUD_OIDC_ISSUER` |
 | --- | --- |
 | Google | `https://accounts.google.com` (default) |
 | Microsoft Entra ID | `https://login.microsoftonline.com/<tenant-id>/v2.0` |
@@ -322,7 +322,7 @@ Other providers use the same three settings with a different issuer URL:
 | GitHub (OAuth2, special-cased) | `github` (callback `https://<domain>/auth/callback`) |
 
 **Who may sign in:** the first person to use the setup URL becomes admin. Afterwards, with the
-default `APFS_SIGNUP_POLICY=invite`, an admin adds a person's email on the **Admin** page and
+default `APCLOUD_SIGNUP_POLICY=invite`, an admin adds a person's email on the **Admin** page and
 assigns a role (the email must be verified by the provider). With `viewer`, anyone who can
 authenticate becomes a read-only viewer — only use that on a private identity provider.
 
@@ -332,10 +332,10 @@ Roles: **admin** (everything), **member** (upload, view, manage vehicles they cr
 
 ## Setting up an AP_CameraGimbal camera
 
-1. In AP_FileServer: **Vehicles → add vehicle** (e.g. `Plane1`) → **Create upload token**. Copy the
+1. In AP_Cloud: **Vehicles → add vehicle** (e.g. `Plane1`) → **Create upload token**. Copy the
    token now; it is shown once and only its hash is stored.
 2. The vehicle page lists the three values for the camera's *Cloud Upload* tab:
-   **Server URL** (`APFS_BASE_URL`), **Folder** (the vehicle name, optionally with subfolders such as
+   **Server URL** (`APCLOUD_BASE_URL`), **Folder** (the vehicle name, optionally with subfolders such as
    `Plane1/2026-06-01`), and **Token**.
 3. Revoke or replace tokens on the same page at any time. Tokens can only upload, and only into
    their own vehicle's folder.
@@ -346,7 +346,7 @@ The pages are in English or Japanese. The drop-down at the top right switches be
 
 ### Logs
 
-Administrators have a **Logs** page (in the top bar after Admin). Pick a log from the drop-down, press **Refresh** to read the newest lines (up to 500), or **Download** them. The web server and the worker each write their log to `<data_dir>/logs/` (`APFS_LOG_DIR` changes the place; 1 MiB per file, three older copies kept). The other entries come from the database: the recent processing jobs, with the output of failed ones, and the result of the SupportProxy certificate check.
+Administrators have a **Logs** page (in the top bar after Admin). Pick a log from the drop-down, press **Refresh** to read the newest lines (up to 500), or **Download** them. The web server and the worker each write their log to `<data_dir>/logs/` (`APCLOUD_LOG_DIR` changes the place; 1 MiB per file, three older copies kept). The other entries come from the database: the recent processing jobs, with the output of failed ones, and the result of the SupportProxy certificate check.
 
 ### A SupportProxy link for each vehicle
 
@@ -356,7 +356,7 @@ address, the vehicle and engineer ports, the video port, the passphrase and the 
 to paste into the camera's `camera.ini` (administrators only; **Remove link** deletes the entry). A vehicle
 that has no link yet has a **Create support link** button.
 
-The **Open support proxy** button opens SupportProxy's web page (`https://<host>:8443/` unless `APFS_SUPPORT_WEB_URL` says otherwise); sign in with the engineer port and the passphrase shown.
+The **Open support proxy** button opens SupportProxy's web page (`https://<host>:8443/` unless `APCLOUD_SUPPORT_WEB_URL` says otherwise); sign in with the engineer port and the passphrase shown.
 
 The Dashboard starts with a **Live** table of the vehicles that were connected to SupportProxy in the last minute (it is not shown when there are none). Each row has the status, the last known position (click it to see it on OpenStreetMap), a **Watch live** button that opens SupportProxy's Video page, and what a ground station needs to connect: the host, the UDPCl port and, for administrators, the passphrase. It is refreshed every 5 seconds while the page is open, using `keydb.py stats`.
 
@@ -371,21 +371,21 @@ sudo systemctl enable --now supportproxy-cert-sync.timer
 sudo systemctl start supportproxy-cert-sync.service    # the first run, now
 ```
 
-Add `APFS_SUPPORT_CERT_STATUS=/var/lib/ap-fileserver/proxy-cert.json` to the settings file and restart. The timer runs on the 1st and 15th of each month. If a run fails, or the certificate is within 14 days of expiring, administrators see a message under **Needs attention** on the Dashboard; the details are in `journalctl -u supportproxy-cert-sync`.
+Add `APCLOUD_SUPPORT_CERT_STATUS=/var/lib/ap-cloud/proxy-cert.json` to the settings file and restart. The timer runs on the 1st and 15th of each month. If a run fails, or the certificate is within 14 days of expiring, administrators see a message under **Needs attention** on the Dashboard; the details are in `journalctl -u supportproxy-cert-sync`.
 
 Set it up once, on the machine. SupportProxy is installed as the user `support` in `/home/support`:
 
 ```
-echo 'apfs ALL=(support) NOPASSWD: /home/support/SupportProxy/venv/bin/python /home/support/SupportProxy/keydb.py *' | sudo tee /etc/sudoers.d/ap-fileserver-support
-sudo chmod 440 /etc/sudoers.d/ap-fileserver-support
-echo 'APFS_SUPPORT_KEYDB_CMD=sudo -n -u support /home/support/SupportProxy/venv/bin/python /home/support/SupportProxy/keydb.py --keydb /home/support/proxy/keys.tdb' | sudo tee -a /etc/ap-fileserver/env
-echo 'APFS_SUPPORT_HOST=your.domain.name' | sudo tee -a /etc/ap-fileserver/env
-sudo systemctl restart ap-fileserver
+echo 'apcloud ALL=(support) NOPASSWD: /home/support/SupportProxy/venv/bin/python /home/support/SupportProxy/keydb.py *' | sudo tee /etc/sudoers.d/ap-cloud-support
+sudo chmod 440 /etc/sudoers.d/ap-cloud-support
+echo 'APCLOUD_SUPPORT_KEYDB_CMD=sudo -n -u support /home/support/SupportProxy/venv/bin/python /home/support/SupportProxy/keydb.py --keydb /home/support/proxy/keys.tdb' | sudo tee -a /etc/ap-cloud/env
+echo 'APCLOUD_SUPPORT_HOST=your.domain.name' | sudo tee -a /etc/ap-cloud/env
+sudo systemctl restart ap-cloud
 ```
 
 Vehicles use ports `10101…10200` (vehicle), `11101…11200` (engineer) and `40101…40200` (video, one each), so
-open those on the firewall. Change the ranges with `APFS_SUPPORT_PORT1_BASE`, `APFS_SUPPORT_PORT_COUNT` and
-`APFS_SUPPORT_VIDEO_BASE`.
+open those on the firewall. Change the ranges with `APCLOUD_SUPPORT_PORT1_BASE`, `APCLOUD_SUPPORT_PORT_COUNT` and
+`APCLOUD_SUPPORT_VIDEO_BASE`.
 
 ### Vehicles, autopilots and new vehicles
 
@@ -401,7 +401,7 @@ the default picture.
 
 Normally pilots upload with a token for their vehicle. To let uploads for vehicles the server has
 never seen be accepted, create a token **for any vehicle** (*Admin → Upload tokens for any vehicle*,
-or `ap-fileserver create-token`). Uploading for an unknown folder name with such a token creates a
+or `ap-cloud create-token`). Uploading for an unknown folder name with such a token creates a
 **pending** vehicle: its logs are processed as usual, and it is listed under *Needs attention* on
 the dashboard until a member confirms it. If one of its autopilots has also flown under another
 vehicle, the dashboard says so, so a renamed or duplicated vehicle is easy to spot. (A token
@@ -457,12 +457,12 @@ Extensions: `creation`, `creation-with-upload`, `expiration`, `termination` and 
 5. **Conflict policy:** uploading a path that exists with *different* content keeps both files: the
    new one is stored as `name~<first 8 of sha256>.ext`. Identical content changes nothing.
    Nothing is ever overwritten.
-6. Incomplete uploads expire after 24 h without activity (`APFS_UPLOAD_EXPIRY_HOURS`, reported in
+6. Incomplete uploads expire after 24 h without activity (`APCLOUD_UPLOAD_EXPIRY_HOURS`, reported in
    `Upload-Expires`) and are removed.
 
 `folder` is the vehicle name plus up to three subfolder levels (4 levels in total,
-`APFS_MAX_FOLDER_DEPTH`). Names starting with `.`, `..`, backslashes and control characters are
-refused. Maximum file size defaults to 50 GiB (`APFS_MAX_UPLOAD_SIZE`).
+`APCLOUD_MAX_FOLDER_DEPTH`). Names starting with `.`, `..`, backslashes and control characters are
+refused. Maximum file size defaults to 50 GiB (`APCLOUD_MAX_UPLOAD_SIZE`).
 
 **Known limits of the upload API**
 
@@ -506,18 +506,18 @@ stderr are stored with the job. Files written to `output_dir` become derived fil
 * `file_metadata`: merged into the input file's metadata (use `start_utc`/`end_utc` so the file can
   be matched to flights)
 * `flights`: list of `{start_utc, end_utc, summary, track, attach_input, outputs}`; each is merged
-  into an overlapping flight of that vehicle (±`APFS_FLIGHT_MATCH_MARGIN_S`) or creates one
+  into an overlapping flight of that vehicle (±`APCLOUD_FLIGHT_MATCH_MARGIN_S`) or creates one
 * `attach_to_flight`: `{start_utc, end_utc}` to attach the input to an overlapping flight
 * `output_metadata`: per output file, e.g. `{"kind": "tlog", "role": "thumbnail"}`
 
 Rules: jobs are unique per (vehicle, input SHA-256, processor, processor hash), so nothing runs
 twice. If a script changes, its old jobs become **stale** and can be re-run with the button on the
-flight page or `ap-fileserver rerun`. A processor never runs on its own outputs, and chains are
-limited to `APFS_MAX_CHAIN_DEPTH` (3). Light jobs run `APFS_LIGHT_CONCURRENCY` (2) at a time; heavy
-jobs run one at a time and only if `APFS_HEAVY_ENABLED=true`. Timeouts are enforced.
+flight page or `ap-cloud rerun`. A processor never runs on its own outputs, and chains are
+limited to `APCLOUD_MAX_CHAIN_DEPTH` (3). Light jobs run `APCLOUD_LIGHT_CONCURRENCY` (2) at a time; heavy
+jobs run one at a time and only if `APCLOUD_HEAVY_ENABLED=true`. Timeouts are enforced.
 
 Sandboxing: scripts run as the unprivileged container user in a scratch directory with a scrubbed
-environment, CPU-time and memory limits (`APFS_PROCESSOR_MEMORY_MB`), their own process group (killed
+environment, CPU-time and memory limits (`APCLOUD_PROCESSOR_MEMORY_MB`), their own process group (killed
 on timeout), and — where the container allows user namespaces (`unshare -rn`) — no network.
 **Where it does not, scripts are not network-isolated**: the shipped scripts never use the network,
 but treat scripts you add as trusted code. Uploaded files are untrusted input; upload tokens and
@@ -531,7 +531,7 @@ thumbnail, and the recorded flight: start/end time and GPS track from the teleme
 embeds in the video — APCG JSON in .mp4, MISB ST0601 KLV in .ts; otherwise the upload metadata or the
 container's `creation_time`). Also planned: .bin → Parquet, GPU splat generation.
 
-Commands: `ap-fileserver processors | rerun [--processor NAME] [--file ID] [--all] | scan | worker`.
+Commands: `ap-cloud processors | rerun [--processor NAME] [--file ID] [--all] | scan | worker`.
 
 ## Viewing
 
@@ -566,37 +566,37 @@ Commands: `ap-fileserver processors | rerun [--processor NAME] [--file ID] [--al
 * **Bundled viewer.** The Docker build fetches a pinned AP_CameraGimbal commit
   (`VIEWER_COMMIT` build arg in the `Dockerfile`), builds `tools/viewer` and serves it at
   `/viewer/` on the same origin, so CORS/CSP are not a problem. Without Docker, build it yourself
-  (`VIEWER_BASE_PATH=/viewer/ npm run build`, Node 24) and set `APFS_VIEWER_DIR` to the `dist/`
+  (`VIEWER_BASE_PATH=/viewer/ npm run build`, Node 24) and set `APCLOUD_VIEWER_DIR` to the `dist/`
   folder (or put it in `/data/viewer`).
 * **WebSplat** (Gaussian splats built in the user's browser) is served at `/websplat/` on the same origin,
   because the viewer's **Create splat → Go** hands the open recording over to it and only accepts a page
   on its own origin. It is not built into the Docker image (its training stage needs a Rust/wasm
   package). Build a release with `tools/GaussianSplat/WebSplat/app/scripts/deploy.sh` in AP_CameraGimbal
   and put the release folder it prints in `./websplat` next to `docker-compose.yml` (or set
-  `APFS_WEBSPLAT_HOST_DIR`); Compose mounts it read-only. Without Docker, set `APFS_WEBSPLAT_DIR` to it
+  `APCLOUD_WEBSPLAT_HOST_DIR`); Compose mounts it read-only. Without Docker, set `APCLOUD_WEBSPLAT_DIR` to it
   (or copy it to `/data/websplat`).
   Results are downloads in that tab (`splat.ply`, `splat.spz`); they are not saved here automatically.
 * **.bin and .tlog logs** open in the UAV Log Viewer at `https://plot.ardupilot.org/?file=<signed log URL>`
   (set `public_log_viewer_url` to use your own copy). The viewer fetches the log itself, so
-  `APFS_BASE_URL` must be reachable from the browser and this origin must be allowed by CORS (see below).
+  `APCLOUD_BASE_URL` must be reachable from the browser and this origin must be allowed by CORS (see below).
 * **`.ts` and `.mp4` video** get an *Open* button, to the bundled viewer: `/viewer/?url=<signed video URL>&log=<signed log URL>`.
   It runs on this server's own origin, so there is no mixed-content or CSP problem (the public
   `https://plot.ardupilot.org/video/` viewer cannot fetch from an http server or from hosts missing from its CSP).
   Other video types (mp4, mov, …) are download-only.
 * File downloads send CORS headers for the instance's own origin, `https://plot.ardupilot.org`
-  and `APFS_CORS_ORIGINS` (comma-separated). Only media types play inline; everything else is
+  and `APCLOUD_CORS_ORIGINS` (comma-separated). Only media types play inline; everything else is
   served as an attachment.
 * `GET /api/v1/flights/{id}/manifest.json` lists a flight's files (kind, time range, signed URL).
-* **Share links** are HMAC-signed and expire (default 7 days, `APFS_SIGNED_URL_TTL_HOURS`; the
+* **Share links** are HMAC-signed and expire (default 7 days, `APCLOUD_SIGNED_URL_TTL_HOURS`; the
   flight page lets you choose). A signed file URL is `/f/<id>/<name>?exp=…&sig=…`; a flight share
   link opens a read-only page with the track and signed file links. They are stateless: they cannot
-  be revoked individually, but changing `APFS_SECRET_KEY` (or deleting `/data/secret_key`)
+  be revoked individually, but changing `APCLOUD_SECRET_KEY` (or deleting `/data/secret_key`)
   invalidates all of them and all sessions.
 
 ## Configuration
 
-Everything is an environment variable `APFS_<NAME>` or a key in `config.toml`
-(`$APFS_CONFIG`, `/data/config.toml` or `./config.toml`); environment wins. Main settings:
+Everything is an environment variable `APCLOUD_<NAME>` or a key in `config.toml`
+(`$APCLOUD_CONFIG`, `/data/config.toml` or `./config.toml`); environment wins. Main settings:
 
 | Setting | Default | |
 | --- | --- | --- |
@@ -624,12 +624,12 @@ Maximum upload size is configurable, default 50 GiB.
 ## Using S3 / Google Cloud Storage
 
 ```
-APFS_STORAGE_BACKEND=s3
-APFS_S3_BUCKET=my-bucket
-APFS_S3_ACCESS_KEY=…  APFS_S3_SECRET_KEY=…
-APFS_S3_ENDPOINT=…      # AWS: leave empty. GCS: https://storage.googleapis.com (HMAC keys).
+APCLOUD_STORAGE_BACKEND=s3
+APCLOUD_S3_BUCKET=my-bucket
+APCLOUD_S3_ACCESS_KEY=…  APCLOUD_S3_SECRET_KEY=…
+APCLOUD_S3_ENDPOINT=…      # AWS: leave empty. GCS: https://storage.googleapis.com (HMAC keys).
                         # Garage / SeaweedFS: your endpoint.
-APFS_ACCEL_REDIRECT=false
+APCLOUD_ACCEL_REDIRECT=false
 ```
 
 Uploads are staged on local disk (`/data/.uploads`) and copied to the bucket when complete.
@@ -641,9 +641,9 @@ stub only, not yet against a live service. MinIO is not supported (archived proj
 
 ## Backups
 
-* systemd install: stop the services (`sudo systemctl stop ap-fileserver ap-fileserver-worker`) and
-  copy `/var/lib/ap-fileserver`; also keep a copy of `/etc/ap-fileserver/env`.
-* Docker, local storage: stop the stack (`docker compose stop`) and copy the `apfs-data` volume
+* systemd install: stop the services (`sudo systemctl stop ap-cloud ap-cloud-worker`) and
+  copy `/var/lib/ap-cloud`; also keep a copy of `/etc/ap-cloud/env`.
+* Docker, local storage: stop the stack (`docker compose stop`) and copy the `apcloud-data` volume
   (`/data`: database, `objects/`, `processors/`, `secret_key`), or use `sqlite3 …  ".backup"` for
   the database while running plus a copy of `objects/` (copy objects first, database last).
 * S3 storage: back up the SQLite file (or `pg_dump`) **and** the bucket (enable versioning).

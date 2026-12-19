@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="{{ lang() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}AP_FileServer{% endblock %}</title>
+<title>{% block title %}AP_Cloud{% endblock %}</title>
 <link rel="stylesheet" href="{{ static_v('vendor/tabulator/tabulator.min.css') }}">
 <link rel="stylesheet" href="{{ static_v('style.css') }}">
 <script src="{{ static_v('vendor/htmx.min.js') }}"></script>
 <script src="{{ static_v('vendor/tabulator/tabulator.min.js') }}"></script>
-<script>window.APFS_T = {{ js_texts()|tojson }}; window.T = function (s) { return window.APFS_T[s] || s; };</script>
+<script>window.APCLOUD_T = {{ js_texts()|tojson }}; window.T = function (s) { return window.APCLOUD_T[s] || s; };</script>
 <script src="{{ static_v('grid.js') }}"></script>
 {% block head %}{% endblock %}
 </head><body hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
 <header class="titlebar">
-  <a class="brand" href="/"><img src="{{ static_v('ardupilot_logo.png') }}" alt="ArduPilot" class="logo" width="245" height="88"><h1>AP_FileServer</h1><span class="ver">ver {{ version }}</span></a>
+  <a class="brand" href="/"><img src="{{ static_v('ardupilot_logo.png') }}" alt="ArduPilot" class="logo" width="245" height="88"><h1>AP_Cloud</h1><span class="ver">ver {{ version }}</span></a>
   <div class="who">
   {% if user %}<span>{{ user.display_name or user.email }} ({{ user.role }})</span>
     <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ t('Sign out') }}</button></form>

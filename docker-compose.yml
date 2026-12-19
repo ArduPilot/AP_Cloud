@@ -1,23 +1,23 @@
 # One command: docker compose up -d
-# Copy .env.example to .env and set at least APFS_DOMAIN / APFS_BASE_URL and the OIDC client.
+# Copy .env.example to .env and set at least APCLOUD_DOMAIN / APCLOUD_BASE_URL and the OIDC client.
 x-app-env: &app-env
-  APFS_DATA_DIR: /data
-  APFS_BASE_URL: ${APFS_BASE_URL:-https://localhost}
-  APFS_OIDC_ISSUER: ${APFS_OIDC_ISSUER:-https://accounts.google.com}
-  APFS_OIDC_CLIENT_ID: ${APFS_OIDC_CLIENT_ID:-}
-  APFS_OIDC_CLIENT_SECRET: ${APFS_OIDC_CLIENT_SECRET:-}
-  APFS_SIGNUP_POLICY: ${APFS_SIGNUP_POLICY:-invite}
-  APFS_STORAGE_BACKEND: ${APFS_STORAGE_BACKEND:-local}
-  APFS_S3_ENDPOINT: ${APFS_S3_ENDPOINT:-}
-  APFS_S3_BUCKET: ${APFS_S3_BUCKET:-}
-  APFS_S3_ACCESS_KEY: ${APFS_S3_ACCESS_KEY:-}
-  APFS_S3_SECRET_KEY: ${APFS_S3_SECRET_KEY:-}
-  APFS_S3_REGION: ${APFS_S3_REGION:-us-east-1}
-  APFS_MAX_UPLOAD_SIZE: ${APFS_MAX_UPLOAD_SIZE:-53687091200}
-  APFS_CORS_ORIGINS: ${APFS_CORS_ORIGINS:-}
-  APFS_LIGHT_CONCURRENCY: ${APFS_LIGHT_CONCURRENCY:-2}
-  APFS_HEAVY_ENABLED: ${APFS_HEAVY_ENABLED:-false}
-  APFS_RETENTION_VIDEO_DAYS: ${APFS_RETENTION_VIDEO_DAYS:-180}
+  APCLOUD_DATA_DIR: /data
+  APCLOUD_BASE_URL: ${APCLOUD_BASE_URL:-https://localhost}
+  APCLOUD_OIDC_ISSUER: ${APCLOUD_OIDC_ISSUER:-https://accounts.google.com}
+  APCLOUD_OIDC_CLIENT_ID: ${APCLOUD_OIDC_CLIENT_ID:-}
+  APCLOUD_OIDC_CLIENT_SECRET: ${APCLOUD_OIDC_CLIENT_SECRET:-}
+  APCLOUD_SIGNUP_POLICY: ${APCLOUD_SIGNUP_POLICY:-invite}
+  APCLOUD_STORAGE_BACKEND: ${APCLOUD_STORAGE_BACKEND:-local}
+  APCLOUD_S3_ENDPOINT: ${APCLOUD_S3_ENDPOINT:-}
+  APCLOUD_S3_BUCKET: ${APCLOUD_S3_BUCKET:-}
+  APCLOUD_S3_ACCESS_KEY: ${APCLOUD_S3_ACCESS_KEY:-}
+  APCLOUD_S3_SECRET_KEY: ${APCLOUD_S3_SECRET_KEY:-}
+  APCLOUD_S3_REGION: ${APCLOUD_S3_REGION:-us-east-1}
+  APCLOUD_MAX_UPLOAD_SIZE: ${APCLOUD_MAX_UPLOAD_SIZE:-53687091200}
+  APCLOUD_CORS_ORIGINS: ${APCLOUD_CORS_ORIGINS:-}
+  APCLOUD_LIGHT_CONCURRENCY: ${APCLOUD_LIGHT_CONCURRENCY:-2}
+  APCLOUD_HEAVY_ENABLED: ${APCLOUD_HEAVY_ENABLED:-false}
+  APCLOUD_RETENTION_VIDEO_DAYS: ${APCLOUD_RETENTION_VIDEO_DAYS:-180}
 
 services:
   app:
@@ -26,10 +26,10 @@ services:
     environment:
       <<: *app-env
       # With local storage Caddy serves the files; with S3 the app redirects to signed bucket URLs.
-      APFS_ACCEL_REDIRECT: ${APFS_ACCEL_REDIRECT:-true}
+      APCLOUD_ACCEL_REDIRECT: ${APCLOUD_ACCEL_REDIRECT:-true}
     volumes:
-      - apfs-data:/data
-      - ${APFS_WEBSPLAT_HOST_DIR:-./websplat}:/app/websplat:ro   # a built WebSplat release (see the README); empty = not installed
+      - apcloud-data:/data
+      - ${APCLOUD_WEBSPLAT_HOST_DIR:-./websplat}:/app/websplat:ro   # a built WebSplat release (see the README); empty = not installed
     expose:
       - "8000"
     healthcheck:
@@ -40,11 +40,11 @@ services:
 
   worker:
     build: .
-    command: ["ap-fileserver", "worker"]
+    command: ["ap-cloud", "worker"]
     restart: unless-stopped
     environment: *app-env
     volumes:
-      - apfs-data:/data
+      - apcloud-data:/data
     depends_on:
       app:
         condition: service_healthy
@@ -53,19 +53,19 @@ services:
     image: caddy:2
     restart: unless-stopped
     environment:
-      APFS_DOMAIN: ${APFS_DOMAIN:-localhost}
+      APCLOUD_DOMAIN: ${APCLOUD_DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - apfs-data:/apfs:ro        # lets Caddy serve /apfs/objects directly
+      - apcloud-data:/apcloud:ro        # lets Caddy serve /apcloud/objects directly
       - caddy-data:/data          # Caddy's own state (certificates)
       - caddy-config:/config
     depends_on:
       - app
 
 volumes:
-  apfs-data:
+  apcloud-data:
   caddy-data:
   caddy-config:

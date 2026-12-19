@@ -14,9 +14,9 @@ RUN npm run build
 # --- stage 2: the app (used for both the `app` and `worker` services)
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    APFS_DATA_DIR=/data \
-    APFS_SHIPPED_PROCESSORS_DIR=/app/processors \
-    APFS_VIEWER_DIR=/app/viewer
+    APCLOUD_DATA_DIR=/data \
+    APCLOUD_SHIPPED_PROCESSORS_DIR=/app/processors \
+    APCLOUD_VIEWER_DIR=/app/viewer
 # ffmpeg: video thumbnails/probing. util-linux: `unshare` gives processors no network.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg util-linux \
     && rm -rf /var/lib/apt/lists/*
@@ -31,4 +31,4 @@ RUN adduser --disabled-password --gecos "" --uid 10001 appuser \
 USER appuser
 VOLUME /data
 EXPOSE 8000
-CMD ["ap-fileserver", "serve"]
+CMD ["ap-cloud", "serve"]

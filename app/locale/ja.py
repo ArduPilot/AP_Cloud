@@ -127,7 +127,7 @@ MESSAGES = {
     "heavy jobs disabled": "重い処理は無効", "disabled by an empty file in /data/processors": "/data/processors の空のファイルにより無効",
     "Storage": "ストレージ", "Kind": "種別", "Retention": "保存期間", "{n} days": "{n}日", "forever": "無期限", "Backend:": "バックエンド:",
     "disk: {used} used of {total} ({free} free)": "ディスク: {total}のうち{used}を使用(空き{free})",
-    "Retention is set with APFS_RETENTION_VIDEO_DAYS etc. (0 = keep forever).": "保存期間は APFS_RETENTION_VIDEO_DAYS などで設定します(0 = 無期限)。",
+    "Retention is set with APCLOUD_RETENTION_VIDEO_DAYS etc. (0 = keep forever).": "保存期間は APCLOUD_RETENTION_VIDEO_DAYS などで設定します(0 = 無期限)。",
     "Role": "権限", "admin: everything · member: upload and edit · viewer: look only": "admin: すべて · member: アップロードと編集 · viewer: 閲覧のみ",
     "Sign-in": "ログイン", "invited, not signed in yet": "招待済み、まだログインしていません", "Added": "追加日",
     "Enter a valid email and role.": "正しいメールアドレスと権限を入力してください。", "That email already has an account.": "そのメールアドレスのアカウントはすでにあります。",
@@ -137,15 +137,15 @@ MESSAGES = {
 
     # --- sign-in setup
     "Flight logs, telemetry, video and photos for ArduPilot vehicles.": "ArduPilot機体のフライトログ、テレメトリ、映像、写真。",
-    "Sign-in is not configured. Ask an administrator, or set APFS_OIDC_CLIENT_ID and APFS_OIDC_CLIENT_SECRET (see the README).":
-        "ログインが設定されていません。管理者に依頼するか、APFS_OIDC_CLIENT_ID と APFS_OIDC_CLIENT_SECRET を設定してください(READMEを参照)。",
+    "Sign-in is not configured. Ask an administrator, or set APCLOUD_OIDC_CLIENT_ID and APCLOUD_OIDC_CLIENT_SECRET (see the README).":
+        "ログインが設定されていません。管理者に依頼するか、APCLOUD_OIDC_CLIENT_ID と APCLOUD_OIDC_CLIENT_SECRET を設定してください(READMEを参照)。",
     "Set up sign-in": "ログインの設定",
     "This server needs to know how people sign in. Enter the client ID and secret from your Google Cloud Console, then you sign in and become the administrator.":
         "このサーバーには、ユーザーのログイン方法を設定する必要があります。Google Cloud ConsoleのクライアントIDとシークレットを入力し、ログインすると管理者になります。",
     "People sign in with their Google account (or another OpenID Connect provider). To register this server with Google, follow “Registering a Google OAuth client” in the README, using this redirect URI:":
         "ユーザーはGoogleアカウント(または別のOpenID Connectプロバイダ)でログインします。このサーバーをGoogleに登録するには、READMEの「Google OAuthクライアントの登録」に従い、次のリダイレクトURIを使ってください:",
     "Currently:": "現在:", "using the settings saved on this page.": "このページに保存した設定を使用中です。",
-    "using the server's environment settings (APFS_OIDC_*).": "サーバー環境の設定(APFS_OIDC_*)を使用中です。", "Client ID": "クライアントID",
+    "using the server's environment settings (APCLOUD_OIDC_*).": "サーバー環境の設定(APCLOUD_OIDC_*)を使用中です。", "Client ID": "クライアントID",
     "no client ID and secret saved yet.": "クライアントIDとシークレットはまだ保存されていません。", "Client secret": "クライアントシークレット",
     "saved: leave blank to keep it": "保存済み: 空欄のままにすると変更しません", "It is stored encrypted and never shown again.": "暗号化して保存され、再表示されません。",
     "Provider (Google unless you changed it)": "プロバイダ(変更しない限りGoogle)", "Provider address": "プロバイダのアドレス",

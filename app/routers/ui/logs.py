@@ -24,5 +24,5 @@ def logs_page(request: Request, file: str = "web", user: User = Depends(require_
 def logs_text(request: Request, file: str = "web", download: int = 0, user: User = Depends(require_admin),
               db: Session = Depends(get_db)):
     source = logsvc.pick(file)
-    headers = {"Content-Disposition": f'attachment; filename="apfs-{source}.log"'} if download else {}
+    headers = {"Content-Disposition": f'attachment; filename="apcloud-{source}.log"'} if download else {}
     return PlainTextResponse(logsvc.read(db, request.app.state.settings, source) + "\n", headers=headers)

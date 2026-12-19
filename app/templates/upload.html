@@ -8,7 +8,7 @@
 <div id="results" hidden>
 <h2>{{ t('Uploaded files') }}</h2>
 <p class="muted">{{ t('Logs are processed once uploaded. Click a file to see what was found in it and to set its vehicle, folder and flight.') }}</p>
-<div id="upload-grid" class="apfs-grid"></div>
+<div id="upload-grid" class="apcloud-grid"></div>
 <div id="file-panel"></div>
 </div>
 <script>
@@ -62,7 +62,7 @@ async function uploadOne(file, folder, bar, line) {
   // an upload the server still holds (a dropped connection, a closed tab) continues where it stopped. The record keeps
   // the folder it was made in: with no vehicle chosen the folder is a new name each time, so the retry must not use another.
   // The key leaves the folder out for the same reason.
-  const key = `apfs-upload:${TARGET ? "vehicle:" + TARGET : "none"}:${file.name}:${file.size}:${sha}`;
+  const key = `apcloud-upload:${TARGET ? "vehicle:" + TARGET : "none"}:${file.name}:${file.size}:${sha}`;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) { /* a record from an older page */ }
   if (saved && (typeof saved.url !== "string" || typeof saved.folder !== "string")) saved = null;
@@ -112,7 +112,7 @@ let grid = null, uploaded = [], pollTimer = null;
 function showResults(rows) {
   document.getElementById("results").hidden = false;
   if (grid === null) {
-    grid = apfsGrid(document.getElementById("upload-grid"), {data: rows, columns: COLUMNS, filters: true, pageSize: 10,
+    grid = apcloudGrid(document.getElementById("upload-grid"), {data: rows, columns: COLUMNS, filters: true, pageSize: 10,
       panel: {url: "/file-panel/{id}", target: "file-panel"}, placeholder: TXT.nothing});
     grid.on("tableBuilt", () => { if (rows.length) grid.select(rows[0].id); });
   } else grid.replaceData(rows);

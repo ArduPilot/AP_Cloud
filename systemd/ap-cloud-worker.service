@@ -1,0 +1,20 @@
+[Unit]
+Description=AP_Cloud processor worker
+Documentation=https://github.com/ArduPilot/AP_Cloud
+After=network-online.target ap-cloud.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=apcloud
+Group=apcloud
+WorkingDirectory=/var/lib/ap-cloud
+EnvironmentFile=/etc/ap-cloud/env
+ExecStart=/opt/ap-cloud/venv/bin/ap-cloud worker
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

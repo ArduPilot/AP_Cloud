@@ -85,7 +85,7 @@ def read(db: Session, settings: Settings, source: str) -> str:
         return "\n".join(out) or "No jobs yet."
     if source == "cert":
         if not settings.support_cert_status:
-            return "The certificate check is not set up (APFS_SUPPORT_CERT_STATUS)."
+            return "The certificate check is not set up (APCLOUD_SUPPORT_CERT_STATUS)."
         try:
             st = json.loads(Path(settings.support_cert_status).read_text())
         except (OSError, ValueError):

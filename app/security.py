@@ -10,7 +10,7 @@ from collections import defaultdict, deque
 
 
 def new_upload_token() -> str:
-    return "apfs_" + secrets.token_urlsafe(32)
+    return "apcloud_" + secrets.token_urlsafe(32)
 
 
 def hash_token(token: str) -> str:

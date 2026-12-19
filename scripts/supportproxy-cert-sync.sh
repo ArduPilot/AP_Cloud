@@ -2,7 +2,7 @@
 # Gives SupportProxy the TLS certificate Caddy keeps for this host, so a browser can open the wss:// video
 # streams on its video ports (the viewer's Live button). SupportProxy reads fullchain.pem and privkey.pem from
 # its working directory only when it starts, so it is restarted when the certificate has changed.
-# Run as root, by supportproxy-cert-sync.timer. The result goes to a small JSON file that AP_FileServer shows
+# Run as root, by supportproxy-cert-sync.timer. The result goes to a small JSON file that AP_Cloud shows
 # to administrators when it is a failure or the certificate is close to expiring.
 #   usage: supportproxy-cert-sync.sh HOSTNAME
 set -u
@@ -10,8 +10,8 @@ HOST=${1:?usage: supportproxy-cert-sync.sh HOSTNAME}
 CADDY=${CADDY_CERTS:-/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory}/$HOST/$HOST
 PROXY_DIR=${PROXY_DIR:-/home/support/proxy}
 PROXY_USER=${PROXY_USER:-support}
-STATUS=${STATUS_FILE:-/var/lib/ap-fileserver/proxy-cert.json}
-STATUS_OWNER=${STATUS_OWNER:-apfs}
+STATUS=${STATUS_FILE:-/var/lib/ap-cloud/proxy-cert.json}
+STATUS_OWNER=${STATUS_OWNER:-apcloud}
 VIDEO_PORT=${VIDEO_PORT:-40101}  # any port that has a video slot: used to check the proxy serves the new certificate
 
 expires=""

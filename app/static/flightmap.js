@@ -7,7 +7,7 @@
       try { track = JSON.parse(el.dataset.track || "null"); } catch (e) { /* no track */ }
       if (!track || !window.L) { el.outerHTML = '<p class="muted">' + T("No track recorded for this flight.") + "</p>"; return; }
       try {  // the size the user last dragged the map to
-        const size = JSON.parse(localStorage.getItem("apfs-map-size-v2") || "null");
+        const size = JSON.parse(localStorage.getItem("apcloud-map-size-v2") || "null");
         if (size && size.w > 0 && size.h > 0) { el.style.width = size.w + "px"; el.style.height = size.h + "px"; }
       } catch (e) { /* storage blocked */ }
       const map = L.map(el, {attributionControl: false, zoomSnap: 0.25}).setView([0, 0], 2);  // quarter steps: the fit leaves little spare room
@@ -21,13 +21,13 @@
       };
       const names = {"Street map": T("Street map"), "Satellite": T("Satellite"), "Terrain": T("Terrain")};  // shown names; the English ones are what is remembered
       let chosen = "Street map";
-      try { chosen = localStorage.getItem("apfs-map-layer") || chosen; } catch (e) { /* storage blocked */ }
+      try { chosen = localStorage.getItem("apcloud-map-layer") || chosen; } catch (e) { /* storage blocked */ }
       (layers[chosen] || layers["Street map"]).addTo(map);
       const shown = {};
       Object.keys(layers).forEach(function (k) { shown[names[k]] = layers[k]; });
       L.control.layers(shown, null, {collapsed: true}).addTo(map);
       map.on("baselayerchange", function (e) {
-        try { localStorage.setItem("apfs-map-layer", Object.keys(names).find(function (k) { return names[k] === e.name; }) || e.name); } catch (err) { /* ignore */ }
+        try { localStorage.setItem("apcloud-map-layer", Object.keys(names).find(function (k) { return names[k] === e.name; }) || e.name); } catch (err) { /* ignore */ }
       });
       const l = L.geoJSON(track, {style: {color: "#d33", weight: 3}}).addTo(map);
       map.fitBounds(l.getBounds(), {padding: [30, 30]});  // as close as it can be with the whole flight showing
@@ -44,7 +44,7 @@
           map.invalidateSize();
         }
         function stop() {
-          try { localStorage.setItem("apfs-map-size-v2", JSON.stringify({w: el.clientWidth, h: el.clientHeight})); } catch (err) { /* ignore */ }  // remembered for the next flight
+          try { localStorage.setItem("apcloud-map-size-v2", JSON.stringify({w: el.clientWidth, h: el.clientHeight})); } catch (err) { /* ignore */ }  // remembered for the next flight
           grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", stop); grip.removeEventListener("pointercancel", stop); }
         grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", stop); grip.addEventListener("pointercancel", stop);
       });

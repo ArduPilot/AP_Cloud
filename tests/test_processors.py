@@ -233,8 +233,8 @@ def test_video_uploaded_before_log_is_attached_when_flight_appears(real):
 
 def test_cli_processors_and_rerun(real, capsys, monkeypatch):
     from app import cli
-    monkeypatch.setenv("APFS_DATA_DIR", str(real.settings.data_dir.parent / "cli-data"))
-    monkeypatch.setenv("APFS_SECRET_KEY", "x")
+    monkeypatch.setenv("APCLOUD_DATA_DIR", str(real.settings.data_dir.parent / "cli-data"))
+    monkeypatch.setenv("APCLOUD_SECRET_KEY", "x")
     assert cli.main(["processors"]) == 0
     assert "bin_summary" in capsys.readouterr().out
     assert cli.main(["rerun", "--all"]) == 0 and "0 job(s)" in capsys.readouterr().out
