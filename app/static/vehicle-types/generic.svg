@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" role="img" aria-label="Vehicle">
+<rect width="360" height="240" rx="10" fill="#e6f0fa"/>
+<g fill="none" stroke="#2a5e88" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="90" y="86" width="180" height="76" rx="14" fill="#3a7cb3"/><line x1="90" y1="124" x2="40" y2="124"/><line x1="270" y1="124" x2="320" y2="124"/>
+<circle cx="180" cy="124" r="18" fill="#e6f0fa"/>
+</g>
+</svg>

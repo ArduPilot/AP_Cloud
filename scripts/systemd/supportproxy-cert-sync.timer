@@ -1,0 +1,10 @@
+[Unit]
+Description=Check SupportProxy's TLS certificate on the 1st and 15th of each month
+
+[Timer]
+# Caddy renews with 30 days left; twice a month keeps the proxy's copy from running out first
+OnCalendar=*-*-01,15 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

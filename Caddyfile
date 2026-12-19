@@ -1,0 +1,18 @@
+# Automatic HTTPS (Let's Encrypt) when APFS_DOMAIN is a public DNS name; a local
+# self-signed certificate for "localhost".
+{$APFS_DOMAIN:localhost} {
+	# Stored files are served by Caddy itself (with Range support): the app authorises the
+	# request, then answers with an X-Accel-Redirect header that Caddy follows.
+	reverse_proxy app:8000 {
+		@accel header X-Accel-Redirect *
+		handle_response @accel {
+			root * /apfs
+			rewrite * {rp.header.X-Accel-Redirect}
+			method * GET
+			copy_response_headers {
+				exclude Content-Length X-Accel-Redirect
+			}
+			file_server
+		}
+	}
+}

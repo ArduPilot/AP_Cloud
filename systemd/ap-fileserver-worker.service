@@ -1,0 +1,20 @@
+[Unit]
+Description=AP_FileServer processor worker
+Documentation=https://github.com/ArduPilot/AP_FileServer
+After=network-online.target ap-fileserver.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=apfs
+Group=apfs
+WorkingDirectory=/var/lib/ap-fileserver
+EnvironmentFile=/etc/ap-fileserver/env
+ExecStart=/opt/ap-fileserver/venv/bin/ap-fileserver worker
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ static_v('vendor/leaflet.css') }}"><script src="{{ static_v('vendor/leaflet.js') }}"></script>{% endblock %}
+{% block content %}
+<h1>{{ flight.vehicle.name }} — {{ flight.start_utc|dt }}</h1>
+<p>{{ t('Duration') }} {{ flight.summary.get('duration_s')|dur }} · {{ t('distance') }} {{ ((flight.summary.get('distance_m') or 0)/1000)|round(2) }} km</p>
+<div id="map"></div>
+<table><tr><th>{{ t('File') }}</th><th>{{ t('Size') }}</th><th></th></tr>
+{% for i in items %}<tr><td>{{ i.file.name }}</td><td>{{ i.file.size|size }}</td><td>
+{% if i.viewer %}<a class="btn primary" target="_blank" href="{{ i.viewer }}">{{ icon('open') }}{{ t('Open') }}</a>{% endif %}<a class="btn" href="{{ i.url }}">{{ icon('download') }}{{ t('Download') }}</a></td></tr>{% endfor %}</table>
+<script>
+const track = {{ track|tojson }};
+const map = L.map('map', {zoomSnap: 0.25}).setView([0, 0], 2);
+const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
+const terrain = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 17, attribution: '&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap (CC-BY-SA)'});
+const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 18, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics'});
+L.control.layers({[{{ t('Street map')|tojson }}]: street, [{{ t('Satellite')|tojson }}]: satellite, [{{ t('Terrain')|tojson }}]: terrain}).addTo(map);
+if (track) { const l = L.geoJSON(track, {style: {color: '#d33', weight: 3}}).addTo(map); map.fitBounds(l.getBounds(), {padding: [30, 30]}); }
+</script>
+{% endblock %}

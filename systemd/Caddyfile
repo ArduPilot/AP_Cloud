@@ -1,0 +1,6 @@
+# For Caddy installed from the distribution's package (/etc/caddy/Caddyfile). Replace files.example.org with the
+# server's name: Caddy then gets and renews its Let's Encrypt certificate by itself (DNS must point here and
+# ports 80 and 443 must be open).
+files.example.org {
+	reverse_proxy 127.0.0.1:8000
+}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% from "_grid.html" import grid %}{% block content %}
+<h1>{{ icon('admin') }}{{ t('Admin') }}</h1>
+<div class="titlerow"><h2>{{ t('Users') }}</h2>
+<button class="btn primary" type="button" onclick="document.getElementById('add-user').hidden = !document.getElementById('add-user').hidden">{{ icon('plus') }}{{ t('Add user') }}</button></div>
+<form id="add-user" method="post" action="/admin/users" class="card" hidden><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>{{ t('Email') }} <input name="email" type="email" required></label>
+<select name="role">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select><button class="btn primary">{{ icon('plus') }}{{ t('Add') }}</button>
+<span class="muted">{{ t('They can then sign in with their identity provider. Sign-up policy:') }} <code>{{ settings.signup_policy }}</code></span></form>
+{{ grid("users-grid", user_rows, user_columns, filters=true, page_size=10, panel={"url": "/user-panel/{id}", "target": "user-panel"}, selected=selected_user, placeholder=t("No users yet."), sort={"column": "email", "dir": "asc"}) }}
+<div id="user-panel" data-id="{{ selected_user or '' }}">{{ user_panel_html|safe }}</div>
+<h2 id="any-tokens">{{ t('Upload tokens for any vehicle') }}</h2>
+<p class="muted">{{ t('A token tied to one vehicle (see the Vehicles page) can only upload to that vehicle. These can upload for any folder name: a name we have not seen creates a pending vehicle that appears on the dashboard until someone confirms it.') }}</p>
+<table><tr><th>{{ t('Label') }}</th><th>{{ t('Created') }}</th><th>{{ t('Last used') }}</th><th>{{ t('Status') }}</th><th></th></tr>
+{% for tok in any_tokens %}<tr><td>{{ tok.label }}</td><td>{{ tok.created_at|dt }}</td><td>{{ tok.last_used_at|dt }}</td><td>{{ t('revoked') if tok.revoked else t('active') }}</td>
+<td>{% if not tok.revoked %}<form class="inline" method="post" action="/admin/tokens/{{ tok.id }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger">{{ icon('trash') }}{{ t('Revoke') }}</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">{{ t('No tokens.') }}</td></tr>{% endfor %}</table>
+<form method="post" action="/admin/tokens" class="card"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>{{ t('Label') }} <input name="label" value="any vehicle"></label><button class="btn primary">{{ icon('plus') }}{{ t('Create upload token') }}</button></form>
+{% if new_token %}<div class="token"><strong>{{ t('New upload token — copy it now, it will not be shown again:') }}</strong><br><code>{{ new_token }}</code></div>{% endif %}
+<h2>{{ t('Processors') }}</h2>
+<table><tr><th>{{ t('Name') }}</th><th>{{ t('Matches') }}</th><th>{{ t('Class') }}</th><th>{{ t('Source') }}</th><th>{{ t('Jobs') }}</th><th>{{ t('Last run') }}</th><th>{{ t('Last error') }}</th></tr>
+{% for p in procs.values() %}{% set s = stats[p.name] %}<tr><td>{{ p.name }}<br><small class="muted">{{ p.hash[:10] }}</small></td><td>{{ p.match|join(' ') }}</td>
+<td>{{ p.job_class }}{% if p.job_class == 'heavy' and not settings.heavy_enabled %} <small>({{ t('heavy jobs disabled') }})</small>{% endif %}</td><td>{{ p.source }}</td>
+<td>{% for k, n in s.counts.items() %}{{ k }}: {{ n }}<br>{% endfor %}</td>
+<td>{% if s.last %}<span class="state-{{ s.last.state }}">{{ s.last.state }}</span> {{ s.last.finished_at|dt }}{% endif %}</td>
+<td>{% if s.error %}<details><summary>{{ s.error.finished_at|dt }}</summary><pre>{{ s.error.log }}</pre></details>{% endif %}</td></tr>{% endfor %}
+{% for d in disabled %}<tr><td>{{ d }}</td><td colspan="6" class="muted">{{ t('disabled by an empty file in /data/processors') }}</td></tr>{% endfor %}</table>
+<h2>{{ t('Storage') }}</h2>
+<table><tr><th>{{ t('Kind') }}</th><th>{{ t('Files') }}</th><th>{{ t('Size') }}</th><th>{{ t('Retention') }}</th></tr>
+{% for kind, n, size in by_kind %}<tr><td>{{ kind }}</td><td>{{ n }}</td><td>{{ size|size }}</td><td>{{ t('{n} days', n=retention.get(kind)) if retention.get(kind) else t('forever') }}</td></tr>{% endfor %}</table>
+<p>{{ t('Backend:') }} <code>{{ settings.storage_backend }}</code>{% if disk %} · {{ t('disk: {used} used of {total} ({free} free)', used=disk.used|size, total=disk.total|size, free=disk.free|size) }}{% endif %}.
+{{ t('Retention is set with APFS_RETENTION_VIDEO_DAYS etc. (0 = keep forever).') }}</p>
+<h2>{{ t('Sign-in') }}</h2>
+{% set form_action = "/admin/signin" %}{% set form_error = signin_error %}{% set form_msg = signin_msg %}{% set can_reset = true %}
+{% include "_signin_form.html" %}
+{% endblock %}

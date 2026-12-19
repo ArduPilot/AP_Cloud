@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="{{ lang() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}AP_FileServer{% endblock %}</title>
+<link rel="stylesheet" href="{{ static_v('vendor/tabulator/tabulator.min.css') }}">
+<link rel="stylesheet" href="{{ static_v('style.css') }}">
+<script src="{{ static_v('vendor/htmx.min.js') }}"></script>
+<script src="{{ static_v('vendor/tabulator/tabulator.min.js') }}"></script>
+<script>window.APFS_T = {{ js_texts()|tojson }}; window.T = function (s) { return window.APFS_T[s] || s; };</script>
+<script src="{{ static_v('grid.js') }}"></script>
+{% block head %}{% endblock %}
+</head><body hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+<header class="titlebar">
+  <a class="brand" href="/"><img src="{{ static_v('ardupilot_logo.png') }}" alt="ArduPilot" class="logo" width="245" height="88"><h1>AP_FileServer</h1><span class="ver">ver {{ version }}</span></a>
+  <div class="who">
+  {% if user %}<span>{{ user.display_name or user.email }} ({{ user.role }})</span>
+    <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ t('Sign out') }}</button></form>
+  {% else %}<a href="/login">{{ t('Sign in') }}</a>{% endif %}
+  <form method="post" action="/language" class="lang"><input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
+    <select name="lang" aria-label="{{ t('Language') }}" onchange="this.form.submit()">{% for code, name in LANGUAGES.items() %}<option value="{{ code }}"{{ ' selected' if code == lang() }}>{{ name }}</option>{% endfor %}</select>
+    <noscript><button>{{ t('Apply') }}</button></noscript></form>
+  </div>
+</header>
+{% if user %}
+{% set path = request.url.path %}
+{% macro tab(href, label, active, extra='', ico='') -%}
+<a href="{{ href }}" class="{{ extra }}{{ ' ' if extra and active }}{{ 'current' if active }}"{% if active %} aria-current="page"{% endif %}>{% if ico %}{{ icon(ico) }}{% endif %}{{ label }}</a>
+{%- endmacro %}
+<nav class="main-nav" aria-label="Main">
+  {{ tab('/', t('Dashboard'), path == '/', '', 'dashboard') }}
+  {{ tab('/flights', t('Flights'), path.startswith('/flights'), '', 'flights') }}
+  {{ tab('/files', t('Files'), path.startswith('/files'), '', 'files') }}
+  {{ tab('/vehicles', t('Vehicles'), path.startswith('/vehicles'), '', 'vehicles') }}
+  {% if user.role in ('admin','member') %}{{ tab('/upload', t('Upload'), path.startswith('/upload'), '', 'upload') }}{% endif %}
+  {% if user.role == 'admin' %}{{ tab('/admin', t('Admin'), path.startswith('/admin'), 'admin-first', 'admin') }}{{ tab('/logs', t('Logs'), path.startswith('/logs'), '', 'logs') }}{% endif %}
+</nav>
+{% endif %}
+<main>{% if flash %}<div class="flash">{{ flash }}</div>{% endif %}{% block content %}{% endblock %}</main>
+</body></html>

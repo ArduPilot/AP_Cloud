@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<h1>{{ t('Photos') }} — {{ flight.vehicle.name }} {{ flight.start_utc|dt }}</h1>
+<p><a href="/flights?flight={{ flight.id }}">← {{ t('back to flight') }}</a></p>
+<div class="gallery">{% for r in photos %}<figure>
+<a href="/f/{{ r.file.id }}/{{ r.file.name }}?inline=1">{% if r.thumb %}<img loading="lazy" src="/f/{{ r.thumb.id }}/thumb.jpg?inline=1" alt="">{% else %}<div style="height:140px" class="muted">{{ t('no thumbnail yet') }}</div>{% endif %}</a>
+<figcaption>{{ r.file.name }}{% if r.file.meta.get('lat') %}<br>{{ r.file.meta.lat }}, {{ r.file.meta.lon }}{% endif %}</figcaption></figure>
+{% else %}<p class="muted">{{ t('No photos for this flight.') }}</p>{% endfor %}</div>
+{% endblock %}

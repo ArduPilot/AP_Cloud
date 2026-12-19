@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% from "_grid.html" import grid %}
+{% block content %}
+<h1>{{ icon('dashboard') }}{{ t('Dashboard') }}</h1>
+<div class="tabs"><span class="muted">{{ t('Show') }}</span>
+{% for key, label in (('day', t('Last 24 hours')), ('week', t('Last 7 days')), ('month', t('Last 30 days')), ('all', t('All time'))) %}
+<a class="btn {{ 'primary' if period == key }}" href="/?period={{ key }}">{{ label }}</a>{% endfor %}</div>
+
+<div class="tiles">
+<div class="tile"><span class="l">{{ t('Flights') }}</span><span class="n">{{ tiles.flights }}</span></div>
+<div class="tile"><span class="l">{{ t('Flight time') }}</span><span class="n">{{ tiles.duration|dur }}</span></div>
+<div class="tile"><span class="l">{{ t('Distance') }}</span><span class="n">{{ (tiles.distance / 1000)|round(1) }} km</span></div>
+<div class="tile"><span class="l">{{ t('Vehicles flown') }}</span><span class="n">{{ tiles.vehicles }}</span></div>
+<div class="tile"><span class="l">{{ t('Files uploaded') }}</span><span class="n">{{ tiles.uploads }}</span></div>
+<div class="tile"><span class="l">{{ t('Being processed') }}</span><span class="n">{{ tiles.queued }}</span></div>
+</div>
+
+{% if pending or new_autopilots or failed_jobs or no_flight or cert_problem %}
+<div class="attention"><h2>{{ icon('alert') }}{{ t('Needs attention') }}</h2><ul>
+{% if pending %}<li><a href="/vehicles?status=pending">{{ t('{n} pending vehicle', n=pending|length) if pending|length == 1 else t('{n} pending vehicles', n=pending|length) }}</a> — {{ t('named and created by a person, or merged once its autopilot is recognised.') }}</li>{% endif %}
+{% for n in new_autopilots %}<li>{{ t('New autopilot on') }} <a href="/vehicles/{{ n.v.id }}">{{ n.v.name }}</a>:
+ <span class="mono">{{ n.ap.board }} {{ n.ap.cpu_id }}</span>, {{ t('first seen {when}', when=n.ap.first_seen|dt) }}.</li>{% endfor %}
+{% if no_flight %}<li><a href="/files?flight=none">{{ t('{n} file needs a flight assigned', n=no_flight) if no_flight == 1 else t('{n} files need a flight assigned', n=no_flight) }}</a> ({{ t('open one and use Edit or New flight # beside Flight.') }})</li>{% endif %}
+{% if failed_jobs %}<li>{{ t('{n} processing job failed in this period', n=failed_jobs) if failed_jobs == 1 else t('{n} processing jobs failed in this period', n=failed_jobs) }}{% if user.role == 'admin' %} (<a href="/admin">{{ t('see Admin') }}</a>){% endif %}.</li>{% endif %}
+{% if cert_problem %}<li>{{ cert_problem }}</li>{% endif %}
+</ul></div>
+{% endif %}
+
+<div id="live" hx-get="/live-panel" hx-trigger="load, every 5s" hx-swap="innerHTML"></div>
+
+<h2>{{ icon('flights') }}{{ t('Flights') }}{% if period != 'all' %} <small class="muted" style="font-weight:400">{{ t('flown or uploaded in this period') }}</small>{% endif %}</h2>
+{{ grid("dash-flights", flight_rows, flight_columns, page_size=10, placeholder=t("No flights in this period."), sort={"column": "start", "dir": "desc"}) }}
+<h2>{{ icon('files') }}{{ t('Files') }}{% if period != 'all' %} <small class="muted" style="font-weight:400">{{ t('uploaded in this period') }}</small>{% endif %}</h2>
+{{ grid("dash-files", file_rows, file_columns, page_size=10, placeholder=t("No files uploaded in this period."), sort={"column": "created", "dir": "desc"}) }}
+<h2>{{ icon('vehicles') }}{{ t('Vehicles flown') }}</h2>
+{{ grid("dash-vehicles", vehicle_rows, vehicle_columns, page_size=10, placeholder=t("No vehicles flew in this period."), sort={"column": "last", "dir": "desc"}) }}
+{% endblock %}

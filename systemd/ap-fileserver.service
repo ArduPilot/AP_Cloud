@@ -1,0 +1,26 @@
+[Unit]
+Description=AP_FileServer web app
+Documentation=https://github.com/ArduPilot/AP_FileServer
+After=network-online.target
+Wants=network-online.target
+# Stop restarting a binary that is genuinely broken: 5 failures within 60 s puts the unit into the
+# failed state for an operator to look at (journalctl -u ap-fileserver shows why). After fixing it:
+# systemctl reset-failed ap-fileserver && systemctl start ap-fileserver
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=apfs
+Group=apfs
+WorkingDirectory=/var/lib/ap-fileserver
+# All settings are APFS_* variables in this file (see .env.example); it holds the Google client secret,
+# so it is readable by root and the apfs group only.
+EnvironmentFile=/etc/ap-fileserver/env
+# Listens on the local machine only: Caddy (or nginx) in front of it holds the public address and the certificate.
+ExecStart=/opt/ap-fileserver/venv/bin/ap-fileserver serve --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

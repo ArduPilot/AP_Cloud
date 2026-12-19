@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ icon('logs') }}{{ t('Logs') }}</h1>
+<form method="get" action="/logs" class="tabs">
+<label>{{ t('Log') }} <select name="file" onchange="this.form.submit()">{% for key, label in sources.items() %}<option value="{{ key }}"{{ ' selected' if key == source }}>{{ t(label) }}</option>{% endfor %}</select></label>
+<noscript><button class="btn">{{ t('Show') }}</button></noscript>
+<a class="btn primary" href="/logs?file={{ source }}">{{ icon('refresh') }}{{ t('Refresh') }}</a>
+<a class="btn" href="/logs.txt?file={{ source }}&amp;download=1">{{ icon('download') }}{{ t('Download') }}</a>
+<span class="muted">{{ t('The newest lines, up to 500.') }}</span>
+</form>
+<pre class="logtext">{{ text }}</pre>
+{% endblock %}

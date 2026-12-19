@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "_grid.html" import grid %}{% from "_datefilter.html" import datebar %}{% block content %}
+<h1>{{ icon('files') }}{{ t('Files') }}</h1>
+{{ datebar(period, date_from, date_to, keep) }}
+{% set panel = {"url": "/file-panel/{id}", "target": "file-panel"} %}
+{% if not vehicle %}
+<p class="muted">{{ t('Every file of every vehicle, newest upload first. Type in a box above a column to filter; - finds the empty ones (for example, files with no flight). Click a row to see and edit its vehicle, folder and flight, and use ↑ ↓ to move between files.') }}
+<a href="?derived={{ 0 if derived else 1 }}">{{ t('Hide derived files') if derived else t('Show derived files') }}</a>.</p>
+{{ grid("files-all", rows, columns, filters=true, panel=panel, selected=selected, page_size=50, placeholder=t("No files yet."), sort={"column": "created", "dir": "desc"}) }}
+{% else %}
+<p><a href="/files">{{ t('Files') }}</a> / <a href="/vehicles/{{ vehicle.id }}">{{ vehicle.name }}</a>{% if prefix %} / {{ prefix }}{% endif %}
+· <a href="?derived={{ 0 if derived else 1 }}">{{ t('hide derived files') if derived else t('show derived files') }}</a></p>
+{{ grid("files-grid", rows, columns, filters=true, panel=panel, selected=selected, page_size=50, placeholder=t("No files here.")) }}
+{% endif %}
+<div id="file-panel" data-id="{{ selected or '' }}">{{ panel_html|safe }}</div>
+{% endblock %}

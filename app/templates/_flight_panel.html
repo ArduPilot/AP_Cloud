@@ -1,0 +1,9 @@
+{# The details of one flight, shown below the Flights grid (and fetched again as the selection changes). #}
+{% from "_grid.html" import grid %}
+<div class="titlerow"><h2><a href="/vehicles/{{ flight.vehicle_id }}">{{ flight.vehicle.name }}</a> — {{ t('Flight #{n}', n=flight.id) }} — {{ flight.start_utc|dt }}</h2>
+<button class="btn" hx-post="/flights/{{ flight.id }}/share" hx-target="#sharebox" hx-vals='{"hours": 168}'>{{ icon('share') }}{{ t('Share flight link') }}</button></div>
+<div id="sharebox"></div>
+{% if track %}<div class="flight-map" data-track='{{ track|tojson }}'></div>{% else %}<p class="muted">{{ t('No track recorded for this flight.') }}</p>{% endif %}
+<h3>{{ t('Files') }}</h3>
+{{ grid("flight-files-" ~ flight.id, file_rows, file_columns, filters=true, page_size=10, panel={"url": "/file-panel/{id}", "target": "file-panel"}, selected=selected_file, placeholder=t("No files attached yet.")) }}
+<div id="file-panel" data-id="{{ selected_file or '' }}">{{ file_panel_html|safe }}</div>

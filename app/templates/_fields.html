@@ -1,0 +1,13 @@
+{# One editable fact in a <dl class="facts"> list, shared by the vehicle, file and user details.
+   Shows the value with an Edit button; Edit swaps it for a small form that saves just that field.
+   Use with {% call(part) editable(...) %}: part is 'view' (the value), 'buttons' (extra buttons beside Edit)
+   or 'form' (the input). Post with action=URL (a normal form) or hx_post=URL + hx_target (htmx, in place).
+   hidden={...} carries the other fields the endpoint needs. #}
+{% macro editable(label, can_edit, action=none, hx_post=none, hx_target=none, hidden={}) %}
+<dt>{{ label }}</dt><dd>
+<span class="view">{{ caller('view') }}{% if can_edit %} <button type="button" class="btn small" onclick="this.closest('dd').classList.add('editing')">{{ icon('edit') }}{{ t('Edit') }}</button>{{ caller('buttons') }}{% endif %}</span>
+{% if can_edit %}<form class="metaform edit" {% if hx_post %}hx-post="{{ hx_post }}" hx-target="{{ hx_target }}" hx-swap="innerHTML"{% else %}method="post" action="{{ action }}"{% endif %}>
+<input type="hidden" name="csrf" value="{{ csrf }}">{% for k, v in hidden.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+{{ caller('form') }}
+<button class="btn primary small">{{ icon('save') }}{{ t('Save') }}</button> <button type="button" class="btn small" onclick="this.closest('dd').classList.remove('editing')">{{ t('Cancel') }}</button></form>{% endif %}</dd>
+{% endmacro %}

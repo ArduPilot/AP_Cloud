@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" role="img" aria-label="Blimp">
+<rect width="360" height="240" rx="10" fill="#e6f0fa"/>
+<g fill="none" stroke="#2a5e88" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="180" cy="100" rx="140" ry="56" fill="#3a7cb3"/><path d="M290 70 L330 40 L330 100 Z"/><path d="M290 130 L330 160 L330 100"/>
+<rect x="150" y="162" width="60" height="28" rx="6"/><line x1="160" y1="156" x2="160" y2="162"/><line x1="200" y1="156" x2="200" y2="162"/>
+</g>
+</svg>

@@ -1,0 +1,202 @@
+"""Vehicles: autopilot (CPU id) bookkeeping, pending vehicles and per-vehicle statistics."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import VEHICLE_TYPES, File, Flight, Job, UploadSession, Vehicle, VehicleAutopilot, utcnow
+from app.services import files as filesvc
+
+
+def learn_from_flight(db: Session, vehicle: Vehicle, flight: Flight) -> None:
+    """Record the flight's autopilot against the vehicle and fill in the vehicle type if unset."""
+    learn_from_summary(db, vehicle, flight.summary or {}, flight.start_utc, flight.end_utc)
+
+
+def learn_from_summary(db: Session, vehicle: Vehicle, summary: dict, start: datetime | None = None,
+                       end: datetime | None = None) -> None:
+    """Link the autopilot (CPU id) named in a log summary to ``vehicle`` and learn its type.
+
+    Works for a log without a flight too (a bench log has no GPS fix, but still names its autopilot).
+    A vehicle may accumulate several autopilots (the board gets replaced); each CPU id is stored once.
+    """
+    vtype = summary.get("vehicle_type")
+    if vehicle.vehicle_type is None and vtype in VEHICLE_TYPES:
+        vehicle.vehicle_type = vtype
+    ap = summary.get("autopilot")
+    cpu = ap.get("cpu_id") if isinstance(ap, dict) else None
+    if not cpu:
+        return
+    seen = end or start or utcnow()
+    row = db.scalar(select(VehicleAutopilot).where(VehicleAutopilot.vehicle_id == vehicle.id,
+                                                   VehicleAutopilot.cpu_id == cpu))
+    if row is None:
+        db.add(VehicleAutopilot(vehicle_id=vehicle.id, cpu_id=cpu, board=str(ap.get("board") or "")[:64],
+                                first_seen=start or seen, last_seen=seen))
+        db.flush()
+        return
+    if row.last_seen is None or seen > row.last_seen:
+        row.last_seen = seen
+    if start and start < row.first_seen:
+        row.first_seen = start
+    if ap.get("board") and not row.board:
+        row.board = str(ap["board"])[:64]
+
+
+def other_vehicles_with_autopilot(db: Session, vehicle: Vehicle) -> list[Vehicle]:
+    """Other vehicles that have used any of this vehicle's autopilots (likely the same physical vehicle)."""
+    cpus = [a.cpu_id for a in vehicle.autopilots]
+    if not cpus:
+        return []
+    q = (select(Vehicle).join(VehicleAutopilot, VehicleAutopilot.vehicle_id == Vehicle.id)
+         .where(VehicleAutopilot.cpu_id.in_(cpus), Vehicle.id != vehicle.id).distinct().order_by(Vehicle.name))
+    return list(db.scalars(q))
+
+
+def get_or_create_pending(db: Session, name: str) -> Vehicle:
+    """The vehicle called ``name``; created as *pending* (awaiting confirmation) when unknown."""
+    v = db.scalar(select(Vehicle).where(Vehicle.name == name))
+    if v is None:
+        v = Vehicle(name=name, status="pending")
+        db.add(v)
+        db.flush()
+    return v
+
+
+@dataclass
+class VehicleStats:
+    flights: int = 0
+    duration_s: float = 0.0
+    distance_m: float = 0.0
+    files: int = 0
+    last_flight: Flight | None = None
+    firmware: str | None = None  # e.g. "plane 4.5.1", from the most recent flight that recorded one
+    last_location: tuple[float, float] | None = None  # (lat, lon) of the last point of the last tracked flight
+
+
+def _end_point(flight: Flight) -> tuple[float, float] | None:
+    coords = ((flight.track or {}).get("geometry") or {}).get("coordinates")
+    if coords:
+        return coords[-1][1], coords[-1][0]
+    bbox = (flight.summary or {}).get("bbox")  # W S E N
+    if bbox and len(bbox) == 4:
+        return (bbox[1] + bbox[3]) / 2, (bbox[0] + bbox[2]) / 2
+    return None
+
+
+def last_position(db: Session, vehicle: Vehicle) -> tuple[float, float, int] | None:
+    """(lat, lon, flight id) of the end of the vehicle's most recent flight that has a position."""
+    for f in db.scalars(select(Flight).where(Flight.vehicle_id == vehicle.id)
+                        .order_by(Flight.start_utc.desc().nullslast(), Flight.id.desc())):
+        p = _end_point(f)
+        if p:
+            return p[0], p[1], f.id
+    return None
+
+
+def vehicle_stats(db: Session, vehicle: Vehicle) -> VehicleStats:
+    st = VehicleStats()
+    st.files = db.scalar(select(func.count()).select_from(File).where(File.vehicle_id == vehicle.id)) or 0
+    flights = db.scalars(select(Flight).where(Flight.vehicle_id == vehicle.id)
+                         .order_by(Flight.start_utc.desc().nullslast(), Flight.id.desc())).all()
+    st.flights = len(flights)
+    for f in flights:
+        st.duration_s += (filesvc.num((f.summary or {}).get("duration_s")) or 0)
+        st.distance_m += (filesvc.num((f.summary or {}).get("distance_m")) or 0)
+    for f in flights:
+        ver = (f.summary or {}).get("firmware_version")
+        if ver:
+            st.firmware = " ".join(x for x in ((f.summary or {}).get("vehicle_type"), ver) if x)
+            break
+    if flights:
+        st.last_flight = flights[0]
+        for f in flights:  # the most recent flight that has a position
+            st.last_location = _end_point(f)
+            if st.last_location:
+                break
+    return st
+
+
+def period_start(period: str, now: datetime | None = None) -> datetime | None:
+    """Start of a dashboard period, or None for "all" (no date limit)."""
+    if period == "all":
+        return None
+    days = {"day": 1, "week": 7, "month": 30}.get(period, 7)
+    return (now or utcnow()) - timedelta(days=days)
+
+
+def retarget_jobs(db: Session, jobs: list[Job], vehicle_id: int) -> None:
+    """Point jobs at another vehicle. Jobs are unique per (vehicle, input, processor): a duplicate is dropped."""
+    for j in jobs:
+        twin = db.scalar(select(Job).where(Job.vehicle_id == vehicle_id, Job.input_sha256 == j.input_sha256,
+                                           Job.processor == j.processor, Job.processor_hash == j.processor_hash,
+                                           Job.id != j.id))
+        if twin is None:
+            j.vehicle_id = vehicle_id
+        else:
+            db.delete(j)
+        db.flush()
+
+
+def drop_if_empty_pending(db: Session, vehicle: Vehicle | None) -> None:
+    """A pending vehicle that no longer holds any file or flight has nothing left to confirm."""
+    if vehicle is None or vehicle.status != "pending" or vehicle.tokens:
+        return
+    if db.scalar(select(func.count()).select_from(File).where(File.vehicle_id == vehicle.id)) or \
+            db.scalar(select(func.count()).select_from(Flight).where(Flight.vehicle_id == vehicle.id)):
+        return
+    db.expire(vehicle)
+    db.delete(vehicle)
+    db.flush()
+
+
+def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle) -> None:
+    """Move everything of ``src`` (files, flights, jobs, autopilots) into ``dst`` and delete ``src``.
+
+    Logical paths embed the vehicle name, so they are rewritten; a path already taken in ``dst`` keeps both
+    files (the moved one gets the usual ``~hash`` suffix). Stored objects do not move."""
+    old, new = src.name + "/", dst.name + "/"
+    for f in db.scalars(select(File).where(File.vehicle_id == src.id)):
+        path = new + f.path[len(old):] if f.path.startswith(old) else f.path
+        if filesvc.find_file(db, dst.id, path):
+            path = filesvc.unique_path(db, dst.id, path, f.sha256)
+        f.path, f.vehicle_id = path, dst.id
+        db.flush()
+    retarget_jobs(db, list(db.scalars(select(Job).where(Job.vehicle_id == src.id))), dst.id)
+    for fl in db.scalars(select(Flight).where(Flight.vehicle_id == src.id)):
+        fl.vehicle_id = dst.id
+    have = {a.cpu_id: a for a in dst.autopilots}
+    for a in list(src.autopilots):
+        keep = have.get(a.cpu_id)
+        if keep is None:
+            db.add(VehicleAutopilot(vehicle_id=dst.id, cpu_id=a.cpu_id, board=a.board,
+                                    first_seen=a.first_seen, last_seen=a.last_seen))
+        else:
+            keep.first_seen, keep.last_seen = min(keep.first_seen, a.first_seen), max(keep.last_seen, a.last_seen)
+    if dst.vehicle_type is None:
+        dst.vehicle_type = src.vehicle_type
+    db.flush()
+    db.expire(src)
+    db.delete(src)
+    db.flush()
+
+
+def adopt_if_known(db: Session, vehicle_id: int) -> Vehicle | None:
+    """A pending vehicle whose autopilot already belongs to exactly one confirmed vehicle *is* that vehicle:
+    merge it in. Returns the vehicle it was merged into, or None (left for a person to decide)."""
+    v = db.get(Vehicle, vehicle_id)
+    if v is None or v.status != "pending" or not v.autopilots:
+        return None
+    if v.tokens or db.scalar(select(func.count()).select_from(UploadSession).where(UploadSession.vehicle_id == v.id)):
+        return None  # still receiving an upload; the next processed file tries again
+    owners = list(db.scalars(
+        select(Vehicle).join(VehicleAutopilot, VehicleAutopilot.vehicle_id == Vehicle.id)
+        .where(VehicleAutopilot.cpu_id.in_([a.cpu_id for a in v.autopilots]), Vehicle.status == "active",
+               Vehicle.id != v.id).distinct()))
+    if len(owners) != 1:
+        return None
+    merge_vehicle(db, v, owners[0])
+    return owners[0]

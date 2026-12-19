@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" role="img" aria-label="Fixed-wing plane">
+<rect width="360" height="240" rx="10" fill="#e6f0fa"/>
+<g fill="none" stroke="#2a5e88" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M180 28 C192 28 198 44 198 70 L198 120 L322 150 L322 170 L198 160 L194 196 L236 212 L236 226 L180 218 L124 226 L124 212 L166 196 L162 160 L38 170 L38 150 L162 120 L162 70 C162 44 168 28 180 28 Z" fill="#3a7cb3"/>
+</g>
+</svg>

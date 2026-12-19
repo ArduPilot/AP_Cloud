@@ -1,0 +1,5 @@
+{# One grid for every page (see static/grid.js). rows/columns are plain JSON-able data from the view. #}
+{% macro grid(id, rows, columns, height=none, max_height=none, filters=false, panel=none, page_size=none, selected=none, placeholder=none, sort=none, filter_values=none) %}
+<div id="{{ id }}" class="apfs-grid"></div>
+<script>apfsGrid(document.getElementById({{ id|tojson }}), {{ {"data": rows, "columns": columns|tcols, "height": height, "maxHeight": max_height, "filters": filters, "panel": panel, "pageSize": page_size, "selectedId": selected, "placeholder": placeholder, "sort": sort, "filterValues": filter_values}|tojson }});</script>
+{% endmacro %}

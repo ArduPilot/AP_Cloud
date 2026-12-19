@@ -1,0 +1,44 @@
+{% from "_fields.html" import editable with context %}{# Shows what we know about one file and lets a member change its vehicle, folder and flight. #}
+<div class="card filepanel" data-file="{{ f.id }}">
+<div class="titlerow"><h3>{{ f.name }}</h3><span><span class="badge">{{ t(status) }}</span>
+ {% if viewer %}<a class="btn primary" target="_blank" rel="noopener" href="{{ viewer }}">{{ icon('open') }}{{ t('Open') }}</a>{% endif %}
+ <a class="btn" href="/f/{{ f.id }}/{{ f.name|urlencode }}">{{ icon('download') }}{{ t('Download') }}</a>
+ <button class="btn" hx-post="/files/{{ f.id }}/share" hx-target="#share-{{ f.id }}" hx-vals='{"hours": 168}'>{{ icon('share') }}{{ t('Share link') }}</button>
+ {% if can_delete %}<button class="btn danger" hx-post="/file-panel/{{ f.id }}/delete" hx-target="#file-panel" hx-swap="innerHTML"
+  hx-confirm="{{ t('Delete {name} and anything derived from it? This cannot be undone.', name=f.name) }}">{{ t('Delete') }}</button>{% endif %}</span></div>
+<div id="share-{{ f.id }}"></div>
+{% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+<dl class="facts">
+<dt>{{ t('File Type') }}</dt><dd>{{ f.kind }}</dd>
+{% set vname = f.vehicle.name %}
+{% set flightval = '#%d'|format(f.flight_id) if f.flight_id else '' %}
+{% set save = '/file-panel/%d/save'|format(f.id) %}
+{% call(part) editable(t('Vehicle'), can_edit, hx_post=save, hx_target='#file-panel', hidden={'folder': folder, 'flight': flightval}) %}
+{% if part == 'view' %}<a href="/vehicles/{{ f.vehicle_id }}">{{ vname }}</a>{{ ' (' ~ t('pending') ~ ')' if f.vehicle.status == 'pending' }}
+{% elif part == 'form' %}<select name="vehicle" onchange="this.form.querySelector('.newveh').hidden = this.value !== 'new'">
+ {% for v in vehicles %}<option value="{{ v.id }}" {{ 'selected' if v.id == f.vehicle_id }}>{{ v.name }}{{ ' (' ~ t('pending') ~ ')' if v.status == 'pending' }}</option>{% endfor %}
+ <option value="new">{{ t('(new vehicle…)') }}</option></select> <input class="newveh" name="new_vehicle" size="16" placeholder="{{ t('new vehicle name') }}" hidden>{% endif %}{% endcall %}
+{% call(part) editable(t('Folder'), can_edit, hx_post=save, hx_target='#file-panel', hidden={'vehicle': f.vehicle_id, 'flight': flightval}) %}
+{% if part == 'view' %}<a href="/files/{{ vname|urlencode }}{{ '/' ~ (folder|urlencode) if folder }}">{{ folder or '/' }}</a>
+{% elif part == 'form' %}<input name="folder" value="{{ folder }}" size="22" placeholder="{{ t('(top level)') }}">{% endif %}{% endcall %}
+{% call(part) editable(t('Flight'), can_edit, hx_post=save, hx_target='#file-panel', hidden={'vehicle': f.vehicle_id, 'folder': folder}) %}
+{% if part == 'view' %}{% if f.flight_id %}<a href="/flights?flight={{ f.flight_id }}">{{ t('Flight #{n}', n=f.flight_id) }}</a>{% else %}<span class="muted">{{ t('none') }}</span>{% endif %}
+{% elif part == 'buttons' %} <button type="button" class="btn small" title="{{ t('Edit, starting from the next unused flight number') }}"
+ onclick="const d = this.closest('dd'); d.classList.add('editing'); d.querySelector('input[name=flight]').value = '#{{ next_flight }}'">{{ t('New flight #') }}</button>
+{% elif part == 'form' %}<input name="flight" value="{{ flightval }}" size="6" placeholder="{{ t('none') }}">
+ <span class="muted">{{ t('Any number works; one that does not exist yet is created. Blank = no flight.') }}</span>{% endif %}{% endcall %}
+{% for label, value in details %}<dt>{{ t(label) }}</dt><dd>
+{% if value is none or value == '' %}<span class="muted">{{ t('unknown') }}</span>
+{% elif label == 'Date' %}{{ value|dt }}
+{% elif label == 'Total flight time' %}{{ value|dur }}
+{% elif label == 'Total distance' %}{{ (value / 1000)|round(2) }} km
+{% elif label == 'Location' %}<a href="https://www.openstreetmap.org/?mlat={{ value[0] }}&amp;mlon={{ value[1] }}#map=14/{{ value[0] }}/{{ value[1] }}" target="_blank" rel="noopener">{{ '%.5f'|format(value[0]) }}, {{ '%.5f'|format(value[1]) }}</a>
+{% elif label == 'Autopilot' %}<span class="mono">{{ value }}</span>
+{% else %}{{ value }}{% endif %}</dd>{% endfor %}
+<dt>{{ t('Uploaded') }}</dt><dd>{{ f.created_at|dt }} · {{ f.size|size }}</dd>
+</dl>
+{% if f.kind in ('bin', 'tlog') and status == 'processed' and not f.flight_id %}
+<p class="muted">{{ t('No flight was created from this log') }}{% if f.meta.get('duration_s') is none %} ({{ t('no GPS fix, e.g. a bench or indoor log') }}){% endif %}. {{ t('Everything above was read from the log itself.') }}</p>{% endif %}
+{% include "_file_jobs.html" %}
+</div>

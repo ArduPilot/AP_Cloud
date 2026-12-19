@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}
+<h1>AP_FileServer</h1>
+<p>{{ t('Flight logs, telemetry, video and photos for ArduPilot vehicles.') }}</p>
+{% if configured %}<p><a class="btn primary" href="/login">{{ t('Sign in') }}</a></p>
+{% else %}<div class="card">{{ t('Sign-in is not configured. Ask an administrator, or set APFS_OIDC_CLIENT_ID and APFS_OIDC_CLIENT_SECRET (see the README).') }}</div>{% endif %}
+{% endblock %}

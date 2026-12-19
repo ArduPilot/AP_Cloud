@@ -1,0 +1,120 @@
+"""Editing a file's vehicle, folder and flight."""
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.models import File, Flight, Job, Vehicle
+from app.services import files as filesvc
+from app.services import vehicles as vehiclesvc
+
+
+class MoveError(ValueError):
+    """The requested change cannot be made; the message is shown to the user."""
+
+
+def descendants(db: Session, root: File) -> list[File]:
+    """Files derived (directly or not) from ``root``."""
+    candidates = list(db.scalars(select(File).where(File.vehicle_id == root.vehicle_id, File.parent_ids.is_not(None))))
+    found: list[File] = []
+    frontier = {root.id}
+    while frontier:
+        nxt = [c for c in candidates if c not in found and frontier & set(c.parent_ids or [])]
+        found += nxt
+        frontier = {c.id for c in nxt}
+    return found
+
+
+def parse_flight_number(text: str) -> int | None:
+    """``"#7"``, ``"7"`` or ``"flight 7"`` -> 7; blank -> None."""
+    t = (text or "").strip().lstrip("#").strip()
+    if not t or t in ("-", "—", "none"):
+        return None
+    if not t.isdigit():
+        raise MoveError("The flight must be a number such as 7 (or blank for none).")
+    return int(t)
+
+
+def _place(db: Session, f: File, vehicle: Vehicle, path: str, *, strict: bool) -> None:
+    clash = filesvc.find_file(db, vehicle.id, path)
+    if clash is not None and clash.id != f.id:
+        if strict:
+            raise MoveError(f"{path} already exists. Rename or move that file first.")
+        path = filesvc.unique_path(db, vehicle.id, path, f.sha256)
+    f.vehicle_id, f.path = vehicle.id, path
+    db.flush()
+
+
+def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, folder: str,
+                flight_id: int | None) -> None:
+    """Give ``file`` a new vehicle, folder (below the vehicle) and/or flight.
+
+    Files derived from it follow it. Moving a file to another vehicle while leaving it in its flight moves the
+    whole flight (all its files) too, since a flight belongs to one vehicle. Raises MoveError."""
+    folder = (folder or "").strip().strip("/")
+    full = f"{vehicle.name}/{folder}" if folder else vehicle.name
+    try:
+        new_path = filesvc.validate_path(full, file.name, settings)
+    except filesvc.PathError as e:
+        raise MoveError("That is not a valid folder name.") from e
+    old_vehicle, old_flight = db.get(Vehicle, file.vehicle_id), file.flight
+    flight = None
+    if flight_id is not None:
+        if not 0 < flight_id < 1_000_000_000:
+            raise MoveError("The flight number must be a positive number.")
+        flight = db.get(Flight, flight_id)
+        if flight is None:  # any number may be used: this makes that flight, for this vehicle
+            m = file.meta or {}
+            flight = Flight(id=flight_id, vehicle_id=vehicle.id, start_utc=filesvc.parse_utc(m.get("start_utc")),
+                            summary={k: m[k] for k in ("vehicle_type", "firmware_version") if isinstance(m.get(k), str)}
+                            | {k: filesvc.num(m[k]) for k in ("duration_s", "distance_m") if filesvc.num(m.get(k)) is not None}
+                            | ({"autopilot": m["autopilot"]} if isinstance(m.get("autopilot"), dict) else {}))
+            db.add(flight)
+            db.flush()
+    changed_vehicle = vehicle.id != file.vehicle_id
+    whole_flight = changed_vehicle and old_flight is not None and flight_id == old_flight.id
+    if flight is not None and not whole_flight and flight.vehicle_id != vehicle.id:
+        raise MoveError(f"Flight #{flight.id} belongs to {flight.vehicle.name}, not {vehicle.name}.")
+
+    old_dir, old_name_prefix = file.folder, f"{old_vehicle.name}/"
+    kids = descendants(db, file)
+    old_derived = f"{old_dir}/.derived/{file.name}/"
+    moved: list[File] = [file, *kids]
+
+    if new_path != file.path or changed_vehicle:
+        new_derived = f"{full}/.derived/{file.name}/"
+        old_flight_id = file.flight_id
+        _place(db, file, vehicle, new_path, strict=True)
+        for k in kids:
+            rel = k.path[len(old_derived):] if k.path.startswith(old_derived) else None
+            _place(db, k, vehicle, new_derived + rel if rel is not None else
+                   (vehicle.name + "/" + k.path[len(old_name_prefix):]), strict=False)
+    else:
+        old_flight_id = file.flight_id
+
+    if whole_flight:  # the rest of the flight changes vehicle with it (each keeps its folder)
+        mates = [m for m in old_flight.files if m not in moved]
+        for m in list(mates):
+            mates += [d for d in descendants(db, m) if d not in mates and d not in moved]
+        for m in mates:
+            rest = m.path[len(old_name_prefix):] if m.path.startswith(old_name_prefix) else m.path
+            _place(db, m, vehicle, f"{vehicle.name}/{rest}", strict=False)
+        moved += mates
+        old_flight.vehicle_id = vehicle.id
+    else:
+        file.flight_id = flight.id if flight else None
+        for k in kids:
+            if k.flight_id == old_flight_id:
+                k.flight_id = file.flight_id
+
+    if changed_vehicle:
+        ids = [m.id for m in moved]
+        vehiclesvc.retarget_jobs(db, list(db.scalars(select(Job).where(Job.file_id.in_(ids)))), vehicle.id)
+    db.flush()
+    db.expire(file, ["flight"])  # the flight id may have changed
+    summary = {**file.meta, **((file.flight.summary if file.flight is not None else None) or {})}
+    vehiclesvc.learn_from_summary(db, vehicle, summary, file.flight.start_utc if file.flight is not None else None,
+                                  file.flight.end_utc if file.flight is not None else None)
+    if changed_vehicle:
+        vehiclesvc.drop_if_empty_pending(db, old_vehicle)
