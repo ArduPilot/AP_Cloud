@@ -371,7 +371,7 @@ sudo systemctl enable --now supportproxy-cert-sync.timer
 sudo systemctl start supportproxy-cert-sync.service    # the first run, now
 ```
 
-Add `APCLOUD_SUPPORT_CERT_STATUS=/var/lib/ap-cloud/proxy-cert.json` to the settings file and restart. The timer runs on the 1st and 15th of each month. If a run fails, or the certificate is within 14 days of expiring, administrators see a message under **Needs attention** on the Dashboard; the details are in `journalctl -u supportproxy-cert-sync`.
+Add `APCLOUD_SUPPORT_CERT_STATUS=/var/lib/ap-cloud-status/proxy-cert.json` to the settings file and restart. The timer runs on the 1st and 15th of each month. If a run fails, or the certificate is within 14 days of expiring, administrators see a message under **Needs attention** on the Dashboard; the details are in `journalctl -u supportproxy-cert-sync`.
 
 Set it up once, on the machine. SupportProxy is installed as the user `support` in `/home/support`:
 

@@ -10,17 +10,16 @@ HOST=${1:?usage: supportproxy-cert-sync.sh HOSTNAME}
 CADDY=${CADDY_CERTS:-/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory}/$HOST/$HOST
 PROXY_DIR=${PROXY_DIR:-/home/support/proxy}
 PROXY_USER=${PROXY_USER:-support}
-STATUS=${STATUS_FILE:-/var/lib/ap-cloud/proxy-cert.json}
-STATUS_OWNER=${STATUS_OWNER:-apcloud}
+STATUS=${STATUS_FILE:-/var/lib/ap-cloud-status/proxy-cert.json}  # in a root-owned directory the app only reads
 VIDEO_PORT=${VIDEO_PORT:-40101}  # any port that has a video slot: used to check the proxy serves the new certificate
 
+mkdir -p -m 755 "$(dirname "$STATUS")"
 expires=""
 report() {  # report true|false MESSAGE
-    # the data folder belongs to the app's user, so write to a new file with a random name (mktemp never follows a
-    # link) and rename it into place, which replaces a link at $STATUS instead of following it
+    # the status folder is owned by root (the app only reads it), so no link in it can be planted by the app's user
     local tmp; tmp=$(mktemp "$STATUS.XXXXXX") || return 1
     printf '{"ok": %s, "checked": "%s", "message": "%s", "expires": "%s"}\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "$expires" >"$tmp"
-    chown "$STATUS_OWNER" "$tmp" 2>/dev/null; chmod 644 "$tmp"; mv -T "$tmp" "$STATUS"
+    chmod 644 "$tmp"; mv -T "$tmp" "$STATUS"
 }
 fail() { report false "$1"; echo "supportproxy-cert-sync: $1" >&2; exit 1; }
 

@@ -14,6 +14,7 @@ import secrets
 import shlex
 import string
 import subprocess
+import threading
 import time
 from datetime import date, datetime, timezone
 from urllib.parse import urlsplit
@@ -97,10 +98,18 @@ def _name(vehicle: Vehicle) -> str:
     return vehicle.name.encode("utf-8")[:32].decode("utf-8", "ignore")  # SupportProxy keeps 32 bytes
 
 
+_create_lock = threading.Lock()  # choosing a free slot and adding its entry must not interleave
+
+
 def create(db: Session, settings: Settings, vehicle: Vehicle) -> VehicleSupport:
     """Make the vehicle's entry in SupportProxy and remember it. Raises SupportError."""
     if not enabled(settings):
         raise SupportError("SupportProxy is not set up on this server")
+    with _create_lock:
+        return _create(db, settings, vehicle)
+
+
+def _create(db: Session, settings: Settings, vehicle: Vehicle) -> VehicleSupport:
     if vehicle.support is not None:
         return vehicle.support
     i = _free_slot(db, settings)

@@ -46,7 +46,7 @@ def validate_path(folder: str, name: str, settings: Settings) -> str:
     for part in (*parts, name):
         if part in ("", ".", "..") or part.startswith(".") or part != part.strip():
             raise PathError("invalid folder or file name")
-        if any(ord(c) < 32 or ord(c) == 127 for c in part) or len(part.encode()) > 255:
+        if any(ord(c) < 32 or ord(c) == 127 for c in part) or len(part.encode()) > 255 or len(part) > 128:
             raise PathError("invalid folder or file name")
     if len(folder) + len(name) + 1 > 1000:
         raise PathError("path too long")
@@ -141,6 +141,12 @@ def ingest_path(db: Session, storage: Storage, settings: Settings, registry: Reg
         if move:
             Path(src).unlink(missing_ok=True)
         return existing, False
+    if existing and not replace:  # the same content may already be kept under a conflict name
+        kept = find_stored(db, vehicle.id, path, sha256)
+        if kept is not None and kept.sha256 == sha256:
+            if move:
+                Path(src).unlink(missing_ok=True)
+            return kept, False
     if existing and replace:
         old_key = existing.storage_key
         key = new_storage_key()
@@ -152,6 +158,7 @@ def ingest_path(db: Session, storage: Storage, settings: Settings, registry: Reg
             if flight_id is not None:
                 existing.flight_id = flight_id
             db.flush()
+            enqueue_jobs(db, existing, registry, settings)  # whatever consumes this file now sees new content
         except BaseException:
             _undo_put(storage, key, src, move)
             raise
@@ -191,6 +198,8 @@ def _undo_put(storage: Storage, key: str, src: Path, move: bool) -> None:
 
 @event.listens_for(Session, "after_commit")
 def _purge_replaced(session) -> None:
+    if session.get_nested_transaction() is not None:  # a savepoint was released: the outer transaction can still roll back
+        return
     for storage, key in session.info.pop("purge_after_commit", []):
         purge(storage, [key])
 

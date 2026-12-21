@@ -181,7 +181,7 @@ def resolve_login(db: Session, *, issuer: str, subject: str, email: str, name: s
     """Map an authenticated identity to a User, creating the first admin / invitees. None = denied."""
     user = db.scalar(select(User).where(User.oidc_issuer == issuer, User.oidc_subject == subject))
     if user:
-        if email and user.email != email:
+        if email and email_verified and user.email != email:
             user.email = email
         db.commit()
         return user
@@ -194,6 +194,7 @@ def resolve_login(db: Session, *, issuer: str, subject: str, email: str, name: s
             db.commit()
             return invited
     first = db.scalar(select(func.count()).select_from(User)) == 0
+    email = email if email_verified else ""  # an address the provider did not verify is not stored
     if first:
         if not setup_ok:
             return None

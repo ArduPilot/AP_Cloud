@@ -114,6 +114,13 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
             if k.flight_id == old_flight_id:
                 k.flight_id = file.flight_id
 
+    if changed_vehicle:  # flights made from a split log go with their files, unless other files keep them where they are
+        moved_ids = {m.id for m in moved}
+        for fid in {m.flight_id for m in moved if m.flight_id is not None}:
+            fl = db.get(Flight, fid)
+            if fl is not None and fl.vehicle_id != vehicle.id and all(x.id in moved_ids for x in fl.files):
+                fl.vehicle_id = vehicle.id
+        db.flush()
     if changed_vehicle or carry is not None:
         ids = [m.id for m in moved]
         vehiclesvc.retarget_jobs(db, list(db.scalars(select(Job).where(Job.file_id.in_(ids)))), vehicle.id)

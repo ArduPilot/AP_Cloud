@@ -23,7 +23,7 @@ def shared_flight(flight_id: int, request: Request, exp: str | None = None, sig:
     flight = db.get(Flight, flight_id)
     if flight is None or not verify(s.secret_key, "flight", links.flight_ident(flight), exp, sig):
         raise HTTPException(403, "this link is invalid or has expired")
-    ttl = max(60, min(3600 * 6, int(exp) - int(time.time())))  # links made here never outlive the shared link
+    ttl = max(1, min(3600 * 6, int(exp) - int(time.time())))  # links made here never outlive the shared link
     m = flight_manifest(s, flight, ttl)
     logs = [f for f in flight.files if f.kind in ("bin", "tlog") and not f.is_derived]
     items = []

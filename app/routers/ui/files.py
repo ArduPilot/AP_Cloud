@@ -41,6 +41,9 @@ def rerun_job(job_id: int, request: Request, user: User = Depends(require_member
     job = db.get(Job, job_id)
     if job is None:
         raise HTTPException(404)
+    jf = db.get(File, job.file_id)
+    if jf is not None and jf.vehicle.status != "pending" and not auth.can_manage_vehicle(user, jf.vehicle):
+        raise HTTPException(403)
     target = runner.rerun(db, job, request.app.state.registry)
     flash(request, "Job queued again." if target else "That processor no longer exists or is disabled.")
     fl = db.get(File, job.file_id).flight_id
@@ -187,6 +190,8 @@ def file_job_rerun(file_id: int, job_id: int, request: Request, user: User = Dep
     job = db.get(Job, job_id)
     if job is None or job.file_id != f.id:
         raise HTTPException(404)
+    if f.vehicle.status != "pending" and not auth.can_manage_vehicle(user, f.vehicle):
+        raise HTTPException(403)
     runner.rerun(db, job, request.app.state.registry)
     db.commit()
     db.expire_all()

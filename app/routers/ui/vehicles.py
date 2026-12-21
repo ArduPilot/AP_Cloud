@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi import File as FormFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from PIL import Image, ImageOps
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import auth
@@ -186,6 +186,9 @@ def merge_pending_vehicle(vid: int, request: Request, into: int = Form(...),
         return RedirectResponse(f"/vehicles/{vid}", status_code=303)
     if src.tokens:
         flash(request, "{name} has upload tokens; remove them before merging.", name=src.name)
+        return RedirectResponse(f"/vehicles/{vid}", status_code=303)
+    if db.scalar(select(func.count()).select_from(UploadSession).where(UploadSession.vehicle_id == src.id)):
+        flash(request, "{name} is still receiving an upload; try again when it has finished.", name=src.name)
         return RedirectResponse(f"/vehicles/{vid}", status_code=303)
     name = src.name
     vehiclesvc.merge_vehicle(db, src, dst)

@@ -146,7 +146,8 @@ def drop_if_empty_pending(db: Session, vehicle: Vehicle | None) -> None:
     if vehicle is None or vehicle.status != "pending" or vehicle.tokens:
         return
     if db.scalar(select(func.count()).select_from(File).where(File.vehicle_id == vehicle.id)) or \
-            db.scalar(select(func.count()).select_from(Flight).where(Flight.vehicle_id == vehicle.id)):
+            db.scalar(select(func.count()).select_from(Flight).where(Flight.vehicle_id == vehicle.id)) or \
+            db.scalar(select(func.count()).select_from(UploadSession).where(UploadSession.vehicle_id == vehicle.id)):
         return
     db.expire(vehicle)
     db.delete(vehicle)
@@ -198,5 +199,8 @@ def adopt_if_known(db: Session, vehicle_id: int) -> Vehicle | None:
                Vehicle.id != v.id).distinct()))
     if len(owners) != 1:
         return None
+    owned = {a.cpu_id for a in owners[0].autopilots}
+    if any(a.cpu_id not in owned for a in v.autopilots):
+        return None  # an autopilot of this folder belongs to nobody known: it may be a different vehicle
     merge_vehicle(db, v, owners[0])
     return owners[0]

@@ -99,6 +99,7 @@ MESSAGES = {
     "Moved everything from {name} into {dest}.": "{name} のすべてを {dest} に移しました。",
     "Only a pending vehicle can be merged, into a different confirmed vehicle.": "統合できるのは、保留中の機体を別の確定済みの機体へのみです。",
     "{name} has upload tokens; remove them before merging.": "{name} にはアップロードトークンがあります。統合する前に削除してください。",
+    "{name} is still receiving an upload; try again when it has finished.": "{name} はまだアップロードを受信中です。完了してからもう一度お試しください。",
     "{name} is now a confirmed vehicle. Use “{name}” as the camera’s Folder setting.": "{name} を確定済みの機体にしました。カメラの「フォルダ」設定には「{name}」を使ってください。",
     "Renamed. Update the Folder setting on the camera too.": "名前を変更しました。カメラの「フォルダ」設定も更新してください。",
     "That picture is larger than 10 MB.": "その画像は10 MBを超えています。",

@@ -51,6 +51,8 @@ def rerun(db: Session, job: Job, registry: Registry) -> Job | None:
         Job.vehicle_id == job.vehicle_id, Job.input_sha256 == job.input_sha256,
         Job.processor == proc.name, Job.processor_hash == proc.hash, Job.id != job.id))
     target = clash or job
+    if target.state == "running":  # already executing: queueing it again would run it twice
+        return target
     target.processor_hash, target.job_class = proc.hash, proc.job_class
     target.state, target.log, target.exit_code = "queued", "", None
     target.started_at = target.finished_at = None
@@ -94,7 +96,8 @@ def _can_unshare_net() -> bool:
 
 
 def build_command(proc: Processor, input_path: Path, meta_path: Path, out_dir: Path) -> list[str]:
-    cmd = [sys.executable, str(proc.path)] if proc.path.suffix == ".py" else [str(proc.path)]
+    script = str(proc.path.resolve())  # the script runs with its own working directory
+    cmd = [sys.executable, script] if proc.path.suffix == ".py" else [script]
     cmd += [str(input_path), str(meta_path), str(out_dir)]
     if not proc.network and _can_unshare_net():
         cmd = [shutil.which("unshare"), "-rn", *cmd]
@@ -238,10 +241,13 @@ def run_job(session_factory: sessionmaker, storage: Storage, settings: Settings,
                 if code == 0:
                     try:  # the file may have been moved to another vehicle, or deleted, while the script ran
                         db.refresh(file)
+                        db.refresh(job)
+                        # ids can be reused by SQLite after a delete: the job and file must still be the ones we ran
+                        gone = file.sha256 != job.input_sha256 or job.state != "running"
                     except InvalidRequestError:
                         gone = True
                 if gone:
-                    job.state, job.log = "stale", (job.log or "") + "\n[the file was deleted while this ran]"
+                    job.state, job.log = "stale", (job.log or "") + "\n[the file or job changed while this ran]"
                 elif code == 0:
                     vehicle = db.get(Vehicle, file.vehicle_id)
                     _ingest_outputs(db, storage, settings, registry, job, proc, vehicle, file, out_dir, input_depth)
