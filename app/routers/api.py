@@ -298,12 +298,19 @@ def _finalize(request: Request, db: Session, session: UploadSession, p: Principa
     st = request.app.state
     vehicle = db.get(Vehicle, session.vehicle_id)
     part = up.part_path(st.settings, session.id)
-    f, _ = filesvc.ingest_path(db, st.storage, st.settings, st.registry, vehicle=vehicle, path=session.path,
-                               src=part, size=session.size, sha256=session.sha256, uploader=p.uploader,
-                               metadata=session.meta)
+    f, created = filesvc.ingest_path(db, st.storage, st.settings, st.registry, vehicle=vehicle, path=session.path,
+                                     src=part, size=session.size, sha256=session.sha256, uploader=p.uploader,
+                                     metadata=session.meta)
+    key = f.storage_key
     up._hashers.pop(session.id, None)
-    db.delete(session)
-    db.commit()
+    try:
+        db.delete(session)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        if created:  # the row is gone again: give the bytes back, so the client need not send them again
+            filesvc._undo_put(st.storage, key, part, True)
+        raise
     # the lock is released by _append, which still holds it; it leaves the registry only now the row is gone
     up._locks.pop(session.id, None)
     return f
