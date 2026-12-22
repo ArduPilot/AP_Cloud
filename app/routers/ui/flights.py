@@ -72,7 +72,7 @@ def _file_rows(request: Request, flight: Flight, db: Session) -> list[dict]:
 def flight_panel_context(request: Request, db: Session, user: User, flight: Flight) -> dict:
     """The details below the Flights grid: the track, and a grid of the flight's files with the first one open."""
     ordered = sorted(flight.files, key=lambda x: (x.created_at, x.id))
-    files = [f for f in ordered if f.processor_name is None]
+    files = [f for f in ordered if f.processor_name is None or (f.kind in ("tlog", "bin") and f.meta.get("role") != "thumbnail")]
     if not files:  # a flight made by splitting a log holds only derived files
         files = [f for f in ordered if f.meta.get("role") != "thumbnail"]
     first = db.scalar(file_query().where(File.id == files[0].id)) if files else None

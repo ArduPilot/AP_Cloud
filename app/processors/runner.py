@@ -112,6 +112,7 @@ def _clean_env(work: Path) -> dict:
 
 def execute(proc: Processor, input_path: Path, metadata: dict, work: Path, settings: Settings):
     """Run the script. Returns (exit_code, log_text, out_dir). exit_code -9 means timeout."""
+    work, input_path = work.resolve(), input_path.resolve()  # the script runs inside ``work``: paths must not be relative
     out_dir = work / "out"
     out_dir.mkdir()
     meta_path = work / "metadata.json"
@@ -285,7 +286,7 @@ def _ingest_outputs(db, storage, settings, registry, job, proc, vehicle, file, o
     output_flights = apply_result(db, settings, vehicle, file, result)
     stem_dir = file.path.rsplit("/", 1)[0] + "/.derived/" + file.name
     for p in sorted(out_dir.rglob("*")):
-        if not p.is_file() or p == rj:
+        if p.is_symlink() or not p.is_file() or p == rj:
             continue
         rel = p.relative_to(out_dir).as_posix()
         size = p.stat().st_size
