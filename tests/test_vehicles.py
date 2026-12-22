@@ -162,6 +162,23 @@ def test_merge_pending_into_existing(env):
         assert sorted(db.scalars(select(File.path).where(File.vehicle_id == real))) == ["Real/a.txt", "Real/b.txt"]
 
 
+def test_merge_drops_a_file_the_owner_already_has(env):
+    h = any_token(env)
+    env.upload(h, "Real", "a.txt", b"one")
+    env.upload(h, "Unknown-1", "a.txt", b"one")
+    env.upload(h, "Unknown-1", "c.txt", b"three")
+    member = env.login(env.user("admin"))
+    with env.sf() as db:
+        real, unk = (db.scalar(select(Vehicle.id).where(Vehicle.name == n)) for n in ("Real", "Unknown-1"))
+        db.get(Vehicle, real).status = "active"
+        db.commit()
+    r = member.post(f"/vehicles/{unk}/merge", data={"csrf": member.csrf, "into": real}, follow_redirects=False)
+    assert r.status_code == 303
+    with env.sf() as db:
+        assert db.get(Vehicle, unk) is None
+        assert sorted(db.scalars(select(File.path).where(File.vehicle_id == real))) == ["Real/a.txt", "Real/c.txt"]
+
+
 def test_deleting_the_last_file_of_a_flight_removes_the_flight(env):
     env.upload(any_token(env), "Plane1", "d/1.BIN", (FIXTURES / "short.bin").read_bytes())
     env.worker().drain(60)

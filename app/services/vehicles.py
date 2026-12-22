@@ -161,8 +161,13 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
     files (the moved one gets the usual ``~hash`` suffix). Stored objects do not move."""
     old, new = src.name + "/", dst.name + "/"
     kept: dict[int, int] = {}  # deleted duplicate -> the file that stays
-    for f in list(db.scalars(select(File).where(File.vehicle_id == src.id))):
+    renamed: dict[str, str] = {}  # derived-output folder of a parent that got a ~hash name -> its new folder
+    for f in sorted(db.scalars(select(File).where(File.vehicle_id == src.id)), key=lambda x: len(x.path)):
         path = new + f.path[len(old):] if f.path.startswith(old) else f.path
+        for was, now in renamed.items():  # parents sort first: their outputs follow the new name
+            if path.startswith(was):
+                path = now + path[len(was):]
+                break
         same = filesvc.find_stored(db, dst.id, path, f.sha256)  # at path, or already kept under its ~hash name
         if same is not None and same.sha256 == f.sha256:  # the destination already holds this very file
             kept[f.id] = same.id
@@ -174,12 +179,16 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
             db.flush()
             continue
         if filesvc.find_file(db, dst.id, path):
-            path = filesvc.unique_path(db, dst.id, path, f.sha256)
+            moved = filesvc.unique_path(db, dst.id, path, f.sha256)
+            if "/" in path:
+                d = path.rsplit("/", 1)[0] + "/.derived/"
+                renamed[d + path.rsplit("/", 1)[1] + "/"] = d + moved.rsplit("/", 1)[1] + "/"
+            path = moved
         f.path, f.vehicle_id = path, dst.id
         db.flush()
     if kept:  # outputs of a dropped duplicate now belong to the kept file
         for g in db.scalars(select(File).where(File.vehicle_id == dst.id, File.parent_ids.is_not(None))):
-            if any(i in kept for i in g.parent_ids):
+            if any(i in kept for i in g.parent_ids or []):
                 g.parent_ids = [kept.get(i, i) for i in g.parent_ids]
         db.flush()
     retarget_jobs(db, list(db.scalars(select(Job).where(Job.vehicle_id == src.id))), dst.id)
@@ -198,10 +207,13 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
             if fl.track:
                 twin.track = fl.track
             db.flush()
+            filesvc.attach_unattached(db, twin, 0)
             db.expire(fl)
             db.delete(fl)
         else:
             fl.vehicle_id = dst.id
+            db.flush()
+            filesvc.attach_unattached(db, fl, 0)
     have = {a.cpu_id: a for a in dst.autopilots}
     for a in list(src.autopilots):
         keep = have.get(a.cpu_id)
