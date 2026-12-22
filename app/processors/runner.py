@@ -225,6 +225,7 @@ def run_job(session_factory: sessionmaker, storage: Storage, settings: Settings,
             "uploader_metadata": file.meta,
         }
         input_depth = file.chain_depth
+        in_sha, file_sha = job.input_sha256, file.sha256
         gone = False
         try:
             with storage.local_copy(file.storage_key) as input_path, \
@@ -238,28 +239,35 @@ def run_job(session_factory: sessionmaker, storage: Storage, settings: Settings,
                 except OSError:
                     shutil.copyfile(input_path, named)
                 code, log, out_dir = execute(proc, named, metadata, work, settings)
-                job.exit_code, job.log = code, log
-                if code == 0:
-                    try:  # the file may have been moved to another vehicle, or deleted, while the script ran
-                        db.refresh(file)
-                        db.refresh(job)
-                        # ids can be reused by SQLite after a delete: the job and file must still be the ones we ran
-                        gone = file.sha256 != job.input_sha256 or job.state != "running"
-                    except InvalidRequestError:
-                        gone = True
-                if gone:
-                    job.state, job.log = "stale", (job.log or "") + "\n[the file or job changed while this ran]"
+                mine = True
+                try:  # the file may have been moved to another vehicle, replaced or deleted while the script ran
+                    db.refresh(file)
+                    db.refresh(job)
+                    # SQLite reuses ids after a delete: this must still be the job and file we ran
+                    mine = job.input_sha256 == in_sha and job.state == "running"
+                    gone = not mine or file.sha256 != file_sha
+                except InvalidRequestError:
+                    mine, gone = False, True
+                if not mine:
+                    job = None  # a deleted or replaced job is not ours to touch
+                elif gone:
+                    job.state, job.log = "stale", log + "\n[the file changed while this ran]"
                 elif code == 0:
+                    job.exit_code, job.log = code, log
                     vehicle = db.get(Vehicle, file.vehicle_id)
                     _ingest_outputs(db, storage, settings, registry, job, proc, vehicle, file, out_dir, input_depth)
                     job.state = "done"
                 else:
-                    job.state = "failed"
+                    job.exit_code, job.log, job.state = code, log, "failed"
         except Exception as e:  # never leave a job 'running'
             db.rollback()
             job = db.get(Job, job_id)
-            job.state, job.log = "failed", (job.log or "") + f"\n[worker error: {e!r}]"
-        job.finished_at = utcnow()
+            if job is not None and job.input_sha256 == in_sha:
+                job.state, job.log = "failed", (job.log or "") + f"\n[worker error: {e!r}]"
+            else:
+                job, gone = None, True
+        if job is not None:
+            job.finished_at = utcnow()
         db.commit()
         try:  # a pending vehicle whose autopilot we already know is really that vehicle
             if not gone and vehiclesvc.adopt_if_known(db, file.vehicle_id):

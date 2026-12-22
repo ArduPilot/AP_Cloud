@@ -189,8 +189,12 @@ def adopt_if_known(db: Session, vehicle_id: int) -> Vehicle | None:
     """A pending vehicle whose autopilot already belongs to exactly one confirmed vehicle *is* that vehicle:
     merge it in. Returns the vehicle it was merged into, or None (left for a person to decide)."""
     v = db.get(Vehicle, vehicle_id)
+    if v is not None:
+        db.refresh(v)  # a person may have confirmed it while its job ran
     if v is None or v.status != "pending" or not v.autopilots:
         return None
+    if db.scalar(select(func.count()).select_from(Job).where(Job.vehicle_id == v.id, Job.state.in_(("queued", "running")))):
+        return None  # more of the folder is still being identified: it may hold another aircraft's logs
     if v.tokens or db.scalar(select(func.count()).select_from(UploadSession).where(UploadSession.vehicle_id == v.id)):
         return None  # still receiving an upload; the next processed file tries again
     owners = list(db.scalars(

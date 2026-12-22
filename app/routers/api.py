@@ -345,5 +345,5 @@ def manifest(flight_id: int, request: Request, exp: str | None = None, sig: str 
         raise HTTPException(401, "sign in or use a signed link")  # the same answer whether or not the flight exists
     if flight is None:
         raise HTTPException(404, "flight not found")
-    ttl = max(60, min(3600 * 6, int(exp) - int(time.time()))) if signed else 3600 * 6
+    ttl = max(1, min(3600 * 6, int(exp) - int(time.time()))) if signed else 3600 * 6
     return flight_manifest(st.settings, flight, ttl)

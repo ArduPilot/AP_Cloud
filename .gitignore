@@ -8,3 +8,4 @@ viewer-dist/
 .env
 websplat/
 build/
+logs/

@@ -48,7 +48,7 @@ def download(file_id: int, request: Request, name: str = "", exp: str | None = N
     storage = st.storage
     local = storage.local_path(f.storage_key)
     if local is None:
-        expires = max(60, min(3600, int(exp) - int(time.time()))) if signed else 3600  # not past the signed link
+        expires = max(1, min(3600, int(exp) - int(time.time()))) if signed else 3600  # not past the signed link
         url = storage.presigned_url(f.storage_key, expires=expires, filename=f.name, content_type=ct,
                                     inline=use_inline)
         return RedirectResponse(url, status_code=302)

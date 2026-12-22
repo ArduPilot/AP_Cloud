@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import tempfile
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from urllib.parse import urlparse
@@ -142,16 +143,16 @@ class Settings:
         if not s.secret_key:
             data_dir.mkdir(parents=True, exist_ok=True)
             key_file = data_dir / "secret_key"
-            tmp = data_dir / f".secret_key.{os.getpid()}"
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w") as f:
-                f.write(secrets.token_urlsafe(48))
-            try:
-                os.link(tmp, key_file)  # whichever process links first wins; the others read its key (never half written)
-            except FileExistsError:
-                pass
-            finally:
-                tmp.unlink(missing_ok=True)
+            if not key_file.exists():
+                fd, tmp = tempfile.mkstemp(prefix=".secret_key.", dir=data_dir)  # unique even when both processes are PID 1
+                with os.fdopen(fd, "w") as f:
+                    f.write(secrets.token_urlsafe(48))
+                try:
+                    os.link(tmp, key_file)  # whoever links first wins; the others read its key, never a half-written one
+                except FileExistsError:
+                    pass
+                finally:
+                    os.unlink(tmp)
             updates["secret_key"] = key_file.read_text().strip()
         return replace(s, **updates)
 

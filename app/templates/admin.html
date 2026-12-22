@@ -4,7 +4,7 @@
 <button class="btn primary" type="button" onclick="document.getElementById('add-user').hidden = !document.getElementById('add-user').hidden">{{ icon('plus') }}{{ t('Add user') }}</button></div>
 <form id="add-user" method="post" action="/admin/users" class="card" hidden><input type="hidden" name="csrf" value="{{ csrf }}">
 <label>{{ t('Email') }} <input name="email" type="email" required></label>
-<select name="role">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select><button class="btn primary">{{ icon('plus') }}{{ t('Add') }}</button>
+<select name="role">{% for r in roles %}<option{% if r == 'viewer' %} selected{% endif %}>{{ r }}</option>{% endfor %}</select><button class="btn primary">{{ icon('plus') }}{{ t('Add') }}</button>
 <span class="muted">{{ t('They can then sign in with their identity provider. Sign-up policy:') }} <code>{{ settings.signup_policy }}</code></span></form>
 {{ grid("users-grid", user_rows, user_columns, filters=true, page_size=10, panel={"url": "/user-panel/{id}", "target": "user-panel"}, selected=selected_user, placeholder=t("No users yet."), sort={"column": "email", "dir": "asc"}) }}
 <div id="user-panel" data-id="{{ selected_user or '' }}">{{ user_panel_html|safe }}</div>
