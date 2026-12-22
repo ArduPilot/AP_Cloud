@@ -31,4 +31,4 @@ RUN adduser --disabled-password --gecos "" --uid 10001 appuser \
 USER appuser
 VOLUME /data
 EXPOSE 8000
-CMD ["ap-cloud", "serve"]
+CMD ["ap-cloud", "serve", "--host", "0.0.0.0"]

@@ -19,7 +19,7 @@ from app.security import new_upload_token, hash_token
 from app.services import support as supportsvc
 from app.services import vehicles as vehiclesvc
 from app.storage.base import new_storage_key
-from app.routers.ui.common import (vehicle_name_error, flash, render, vehicle_or_404)
+from app.routers.ui.common import (vehicle_name_error, flash, render, stash_token, take_token, vehicle_or_404)
 from app.routers.ui.rows import (FILE_COLUMNS, FLIGHT_COLUMNS, VEHICLE_COLUMNS, file_query, file_row, flight_query, flight_row, vehicle_overview, vehicle_row)
 router = APIRouter()
 
@@ -60,7 +60,7 @@ def _vehicles_page(request: Request, user: User, db: Session, v: Vehicle | None,
                    flight_rows=[flight_row(f) for f in flights_],
                    flight_columns=FLIGHT_COLUMNS,
                    file_rows=[file_row(f) for f in files_], file_columns=FILE_COLUMNS,
-                   can_manage=auth.can_manage_vehicle(user, v), new_token=request.session.pop("new_token", None))
+                   can_manage=auth.can_manage_vehicle(user, v), new_token=take_token(request))
         settings = request.app.state.settings
         ctx["support_on"] = supportsvc.enabled(settings) and v.status == "active"
         ctx["support"] = None
@@ -275,7 +275,7 @@ def new_token(vid: int, request: Request, label: str = Form("camera"), user: Use
     plain = new_upload_token()
     db.add(UploadToken(vehicle_id=v.id, token_hash=hash_token(plain), label=label.strip()[:200] or "token"))
     db.commit()
-    request.session["new_token"] = plain  # shown once on the next page view, under the button
+    stash_token(request, plain)  # shown once on the next page view, under the button
     return RedirectResponse(f"/vehicles/{vid}#cloud-upload", status_code=303)
 
 

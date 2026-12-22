@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.auth import csrf_protect, get_db, require_admin
 from app.models import ROLES, File, Job, UploadToken, User
 from app.security import new_upload_token, hash_token
-from app.routers.ui.common import (pick, panel_html, hx_trigger, flash, render)
+from app.routers.ui.common import (pick, panel_html, hx_trigger, flash, render, stash_token, take_token)
 from app.routers.ui.rows import (USER_COLUMNS, user_row)
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ def admin(request: Request, selected_user: int = 0, user: User = Depends(require
                   if first else "", roles=ROLES,
                   any_tokens=db.scalars(select(UploadToken).where(UploadToken.vehicle_id.is_(None))
                                         .order_by(UploadToken.id)).all(),
-                  new_token=request.session.pop("new_token", None),
+                  new_token=take_token(request),
                   procs=reg.processors, disabled=sorted(reg.disabled), stats=stats, by_kind=by_kind, disk=disk,
                   retention={k: s.retention_days(k) for k in ("video", "bin", "tlog", "photo", "artifact")})
 
@@ -112,7 +112,7 @@ def admin_new_any_token(request: Request, label: str = Form("any vehicle"), user
     plain = new_upload_token()
     db.add(UploadToken(vehicle_id=None, token_hash=hash_token(plain), label=label.strip()[:200] or "any vehicle"))
     db.commit()
-    request.session["new_token"] = plain
+    stash_token(request, plain)
     return RedirectResponse("/admin#any-tokens", status_code=303)
 
 

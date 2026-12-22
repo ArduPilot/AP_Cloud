@@ -176,6 +176,12 @@ def setup_token_valid(db: Session, token: str) -> bool:
     return secrets.compare_digest(kv.value, hashlib.sha256(token.encode()).hexdigest())
 
 
+def setup_session_ok(db: Session, mark) -> bool:
+    """Does this session still hold the *current* setup link? Making a new link ends sessions made with the old one."""
+    kv = db.get(KV, "setup_token_hash")
+    return bool(kv) and isinstance(mark, str) and secrets.compare_digest(kv.value, mark)
+
+
 def resolve_login(db: Session, *, issuer: str, subject: str, email: str, name: str,
                   email_verified: bool, setup_ok: bool, signup_policy: str) -> User | None:
     """Map an authenticated identity to a User, creating the first admin / invitees. None = denied."""

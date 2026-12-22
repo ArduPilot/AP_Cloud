@@ -69,7 +69,7 @@ def first_run(request: Request, db: Session) -> bool:
     so may set sign-in up and become the first administrator. Nobody else may, even on an empty server."""
     if db.scalar(select(func.count()).select_from(User)):
         return False
-    return bool(request.session.get("setup_ok"))
+    return auth.setup_session_ok(db, request.session.get("setup_ok"))
 
 
 @router.get("/setup/sign-in")
@@ -88,7 +88,6 @@ async def setup_signin_save(request: Request, db: Session = Depends(get_db)):
     error = save_signin(request, db, await request.form())
     if error:
         return render(request, "signin_setup.html", status_code=400, **signin_form_context(request, db, error=error))
-    request.session["setup_ok"] = True  # whoever saved the settings signs in next as the first administrator
     return RedirectResponse("/login", status_code=303)
 
 
@@ -98,7 +97,7 @@ def setup(token: str, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(429, "too many attempts")
     if not auth.setup_token_valid(db, token):
         raise HTTPException(404, "setup link is invalid or already used")
-    request.session["setup_ok"] = True
+    request.session["setup_ok"] = db.get(auth.KV, "setup_token_hash").value  # ends if a new link is made
     return RedirectResponse("/login", status_code=303)
 
 
@@ -143,7 +142,7 @@ async def callback(request: Request, db: Session = Depends(get_db)):
         ident = await identity_from_callback(request, signin.current(db, request.app.state.settings))
     except Exception:
         raise HTTPException(400, "sign-in failed")
-    user = auth.resolve_login(db, **ident, setup_ok=bool(request.session.get("setup_ok")),
+    user = auth.resolve_login(db, **ident, setup_ok=auth.setup_session_ok(db, request.session.get("setup_ok")),
                               signup_policy=request.app.state.settings.signup_policy)
     if user is None:
         return HTMLResponse("<h1>Access denied</h1><p>Your account is not registered on this server. "

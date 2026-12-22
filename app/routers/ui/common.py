@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import html
 import json
+import secrets
+import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -143,3 +146,25 @@ def vehicle_name_error(request: Request, name: str, db: Session, current: Vehicl
     if "/" in name or (other is not None and other is not current):
         return i18n.t("Vehicle name is invalid or already exists.")
     return None
+
+
+_tokens: dict[str, tuple[float, str]] = {}  # a new upload token waits here, on the server, until the next page shows it once
+_tokens_lock = threading.Lock()
+
+
+def stash_token(request: Request, plain: str) -> None:
+    """Keep a new upload token for one page view. The signed session cookie only carries a random key, never the token."""
+    now = time.monotonic()
+    key = secrets.token_urlsafe(16)
+    with _tokens_lock:
+        for k in [k for k, (t, _) in _tokens.items() if now - t > 300]:
+            del _tokens[k]
+        _tokens[key] = (now, plain)
+    request.session["new_token"] = key
+
+
+def take_token(request: Request) -> str | None:
+    key = request.session.pop("new_token", None)
+    with _tokens_lock:
+        entry = _tokens.pop(key, None) if key else None
+    return entry[1] if entry and time.monotonic() - entry[0] <= 300 else None

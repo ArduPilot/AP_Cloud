@@ -25,7 +25,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sv = sub.add_parser("serve", help="run the web app (uvicorn)")
     sv.add_argument("--port", type=int, default=8000)
-    sv.add_argument("--host", default="0.0.0.0", help="address to listen on (127.0.0.1 when a proxy on the same machine fronts it)")
+    sv.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 in a container); keep it local when a proxy on the same machine fronts it")
     sub.add_parser("worker", help="run the processor worker")
     cv = sub.add_parser("create-vehicle", help="create a vehicle (if needed) and an upload token")
     cv.add_argument("name")

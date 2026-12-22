@@ -22,6 +22,8 @@ elif a[:1] == ["setflag"]:
     entries[a[1]]["flags"].append(a[2])
 elif a[:1] == ["setvideo"]:
     entries[a[1]]["video"] = a[2:]
+elif a[:1] == ["setviewerpass"]:
+    entries[a[1]]["viewerpass"] = a[2]
 elif a[:1] == ["setname"]:
     entries[a[1]]["name"] = a[2]
 elif a[:1] == ["remove"]:

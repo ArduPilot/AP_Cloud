@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -17,7 +18,7 @@ import subprocess
 import threading
 import time
 from datetime import date, datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import select
@@ -94,6 +95,13 @@ def _free_slot(db: Session, settings: Settings) -> int:
     raise SupportError("no free SupportProxy ports left: raise APCLOUD_SUPPORT_PORT_COUNT (and open the firewall)")
 
 
+def viewer_password(settings: Settings, entry: VehicleSupport) -> str:
+    """The password for watching this vehicle's video (SupportProxy's streams are open without one). It is derived
+    from the secret key, so nothing more needs storing."""
+    mac = hmac.new(settings.secret_key.encode(), f"apcloud-video-viewer:{entry.port2}".encode(), hashlib.sha256)
+    return base64.urlsafe_b64encode(mac.digest())[:24].decode()
+
+
 def _name(vehicle: Vehicle) -> str:
     return vehicle.name.encode("utf-8")[:32].decode("utf-8", "ignore")  # SupportProxy keeps 32 bytes
 
@@ -122,6 +130,7 @@ def _create(db: Session, settings: Settings, vehicle: Vehicle) -> VehicleSupport
         _keydb(settings, "setflag", port2, "video")
         _keydb(settings, "setflag", port2, "bidi_sign")  # the camera signs both ways: no publish password needed
         _keydb(settings, "setvideo", port2, *video)
+        _keydb(settings, "setviewerpass", port2, viewer_password(settings, VehicleSupport(port2=port2)))
     except SupportError:
         try:
             _keydb(settings, "remove", port2)  # no half-made entry left behind
@@ -218,7 +227,8 @@ def viewer_url(settings: Settings, entry: VehicleSupport) -> str | None:
     """The video viewer opened on the vehicle's live stream (a wss:// address of its video port), or None."""
     if not settings.viewer_dir or not entry.video_ports or not host(settings):
         return None
-    return f"{settings.base_url.rstrip('/')}/viewer/?live=wss://{host(settings)}:{entry.video_ports[0]}/"
+    pw = quote(viewer_password(settings, entry), safe="")
+    return f"{settings.base_url.rstrip('/')}/viewer/?live=wss://{host(settings)}:{entry.video_ports[0]}/?pw={pw}"
 
 
 def cert_problem(settings: Settings, today: date | None = None) -> str | None:
