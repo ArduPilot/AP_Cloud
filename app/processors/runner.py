@@ -275,7 +275,7 @@ def run_job(session_factory: sessionmaker, storage: Storage, settings: Settings,
             job.finished_at = utcnow()
         db.commit()
         try:  # a pending vehicle whose autopilot we already know is really that vehicle
-            if not gone and vehiclesvc.adopt_if_known(db, file.vehicle_id):
+            if not gone and vehiclesvc.adopt_if_known(db, file.vehicle_id, storage):
                 db.commit()
         except Exception:
             db.rollback()

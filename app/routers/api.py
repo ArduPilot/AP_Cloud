@@ -317,7 +317,7 @@ def _finalize(request: Request, db: Session, session: UploadSession, p: Principa
     # the lock is released by _append, which still holds it; it leaves the registry only now the row is gone
     up._locks.pop(session.id, None)
     try:  # the last file of a pending folder may need no processing: nothing else would retry adoption
-        if vehiclesvc.adopt_if_known(db, vid):
+        if vehiclesvc.adopt_if_known(db, vid, st.storage):
             db.commit()
     except Exception:
         db.rollback()

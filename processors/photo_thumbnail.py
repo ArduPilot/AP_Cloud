@@ -42,10 +42,11 @@ def main():
             taken = None
     if taken is None:
         raw = sub.get(36867) or exif.get(306)
+        off_tag = 36881 if sub.get(36867) else 36880  # each time tag has its own offset tag
         if raw:
             try:
                 taken = datetime.strptime(str(raw), "%Y:%m:%d %H:%M:%S")
-                off = sub.get(36881)  # OffsetTimeOriginal e.g. "+10:00"
+                off = sub.get(off_tag)  # OffsetTimeOriginal / OffsetTime, e.g. "+10:00"
                 if off:
                     sign = -1 if off[0] == "-" else 1
                     hh, mm = off[1:].split(":")

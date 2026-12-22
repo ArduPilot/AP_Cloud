@@ -27,6 +27,7 @@ def main():
     flights, cur, armed = [], None, False
     first_ts = last_ts = None
     sysid = None
+    sysids = set()
     vtype = None
     autopilot = None
     while True:
@@ -43,6 +44,7 @@ def main():
             autopilot = _lib.parse_fc_string(m.text)
         if t == "HEARTBEAT" and is_vehicle_heartbeat(m):
             sysid = m.get_srcSystem()
+            sysids.add(sysid)
             name = mavutil.mavlink.enums["MAV_TYPE"][m.type].name if m.type in mavutil.mavlink.enums["MAV_TYPE"] else str(m.type)
             vtype = _lib.vehicle_class_from_mav_type(name) or name.replace("MAV_TYPE_", "").lower()
             now_armed = bool(m.base_mode & ARMED)
@@ -63,6 +65,8 @@ def main():
         flights.append(cur)
 
     from datetime import datetime, timezone
+    if len(sysids) > 1:  # two aircraft on one link: the one boot banner cannot name both, so name neither
+        autopilot = None
     result_flights = []
     split = len(flights) > 1
     for i, f in enumerate(flights, 1):
@@ -83,6 +87,8 @@ def main():
         result_flights.append(entry)
         f.pop("msgs")
     meta_out = {"flights_found": len(flights), "sysid": sysid}
+    if len(sysids) > 1:
+        meta_out["mixed_aircraft"] = True
     if first_ts:
         meta_out["log_start_utc"] = _lib.iso(datetime.fromtimestamp(first_ts, timezone.utc))
         meta_out["log_end_utc"] = _lib.iso(datetime.fromtimestamp(last_ts, timezone.utc))

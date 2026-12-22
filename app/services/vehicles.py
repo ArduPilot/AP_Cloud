@@ -154,21 +154,40 @@ def drop_if_empty_pending(db: Session, vehicle: Vehicle | None) -> None:
     db.flush()
 
 
-def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle) -> None:
+def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None:
     """Move everything of ``src`` (files, flights, jobs, autopilots) into ``dst`` and delete ``src``.
 
     Logical paths embed the vehicle name, so they are rewritten; a path already taken in ``dst`` keeps both
     files (the moved one gets the usual ``~hash`` suffix). Stored objects do not move."""
     old, new = src.name + "/", dst.name + "/"
-    for f in db.scalars(select(File).where(File.vehicle_id == src.id)):
+    for f in list(db.scalars(select(File).where(File.vehicle_id == src.id))):
         path = new + f.path[len(old):] if f.path.startswith(old) else f.path
+        same = filesvc.find_file(db, dst.id, path)
+        if same is not None and same.sha256 == f.sha256:  # the destination already holds this very file
+            if f.flight_id is not None and same.flight_id is None:
+                same.flight_id = f.flight_id
+            if storage is not None:
+                db.info.setdefault("purge_after_commit", []).append((storage, f.storage_key))
+            db.delete(f)
+            db.flush()
+            continue
         if filesvc.find_file(db, dst.id, path):
             path = filesvc.unique_path(db, dst.id, path, f.sha256)
         f.path, f.vehicle_id = path, dst.id
         db.flush()
     retarget_jobs(db, list(db.scalars(select(Job).where(Job.vehicle_id == src.id))), dst.id)
-    for fl in db.scalars(select(Flight).where(Flight.vehicle_id == src.id)):
-        fl.vehicle_id = dst.id
+    for fl in list(db.scalars(select(Flight).where(Flight.vehicle_id == src.id))):
+        twin = filesvc.find_overlapping_flight(db, dst.id, fl.start_utc, fl.end_utc) if fl.start_utc else None
+        a_cpu = ((fl.summary or {}).get("autopilot") or {}).get("cpu_id")
+        b_cpu = (((twin.summary if twin else None) or {}).get("autopilot") or {}).get("cpu_id")
+        if twin is not None and not (a_cpu and b_cpu and a_cpu != b_cpu):  # the same flight, already known here
+            for f in list(fl.files):
+                f.flight_id = twin.id
+            db.flush()
+            db.expire(fl)
+            db.delete(fl)
+        else:
+            fl.vehicle_id = dst.id
     have = {a.cpu_id: a for a in dst.autopilots}
     for a in list(src.autopilots):
         keep = have.get(a.cpu_id)
@@ -185,7 +204,7 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle) -> None:
     db.flush()
 
 
-def adopt_if_known(db: Session, vehicle_id: int) -> Vehicle | None:
+def adopt_if_known(db: Session, vehicle_id: int, storage=None) -> Vehicle | None:
     """A pending vehicle whose autopilot already belongs to exactly one confirmed vehicle *is* that vehicle:
     merge it in. Returns the vehicle it was merged into, or None (left for a person to decide).
 
@@ -193,13 +212,13 @@ def adopt_if_known(db: Session, vehicle_id: int) -> Vehicle | None:
     db.commit()  # end any read snapshot first
     db.execute(update(Vehicle).where(Vehicle.id == vehicle_id).values(status=Vehicle.status))  # the write lock
     db.expire_all()
-    merged = _adopt(db, vehicle_id)
+    merged = _adopt(db, vehicle_id, storage)
     if merged is None:
         db.commit()
     return merged
 
 
-def _adopt(db: Session, vehicle_id: int) -> Vehicle | None:
+def _adopt(db: Session, vehicle_id: int, storage=None) -> Vehicle | None:
     v = db.get(Vehicle, vehicle_id)
     if v is None or v.status != "pending" or not v.autopilots:
         return None
@@ -217,5 +236,5 @@ def _adopt(db: Session, vehicle_id: int) -> Vehicle | None:
     owned = {a.cpu_id for a in owners[0].autopilots}
     if any(a.cpu_id not in owned for a in v.autopilots):
         return None  # an autopilot of this folder belongs to nobody known: it may be a different vehicle
-    merge_vehicle(db, v, owners[0])
+    merge_vehicle(db, v, owners[0], storage)
     return owners[0]

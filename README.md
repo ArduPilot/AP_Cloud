@@ -592,8 +592,11 @@ Commands: `ap-cloud processors | rerun [--processor NAME] [--file ID] [--all] | 
   link opens a read-only page with the track and signed file links. They are stateless: they cannot
   be revoked individually, but changing `APCLOUD_SECRET_KEY` (or deleting `/data/secret_key`)
   invalidates all of them and all sessions. **That key also encrypts the sign-in client secret saved
-  through the web page and the SupportProxy passphrases**: after changing it, enter the sign-in
-  settings again (Admin) and expect the stored passphrases to stop working.
+  through the web page and the SupportProxy passphrases.** If sign-in was set up on the web page, first
+  set `APCLOUD_OIDC_CLIENT_ID` and `APCLOUD_OIDC_CLIENT_SECRET` (and `APCLOUD_OIDC_ISSUER` when it is not
+  Google) in the settings file, then change the key and restart, sign in, and save the sign-in settings
+  again under Admin. Stored SupportProxy passphrases stop working: remove and create the support link
+  again for each vehicle.
 
 ## Configuration
 

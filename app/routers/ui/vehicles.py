@@ -191,7 +191,7 @@ def merge_pending_vehicle(vid: int, request: Request, into: int = Form(...),
         flash(request, "{name} is still receiving an upload; try again when it has finished.", name=src.name)
         return RedirectResponse(f"/vehicles/{vid}", status_code=303)
     name = src.name
-    vehiclesvc.merge_vehicle(db, src, dst)
+    vehiclesvc.merge_vehicle(db, src, dst, request.app.state.storage)
     db.commit()
     flash(request, "Moved everything from {name} into {dest}.", name=name, dest=dst.name)
     return RedirectResponse(f"/vehicles/{dst.id}", status_code=303)
