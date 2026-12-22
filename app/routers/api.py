@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import time
 import uuid
 from datetime import timedelta
@@ -22,6 +23,7 @@ from app.security import verify
 from app.services import files as filesvc
 from app.services import links
 from app.services import uploads as up
+from app.services import vehicles as vehiclesvc
 
 router = APIRouter(prefix="/api/v1")
 
@@ -297,6 +299,7 @@ async def _append(request: Request, db: Session, session: UploadSession, p: Prin
 def _finalize(request: Request, db: Session, session: UploadSession, p: Principal) -> File:
     st = request.app.state
     vehicle = db.get(Vehicle, session.vehicle_id)
+    vid = vehicle.id
     part = up.part_path(st.settings, session.id)
     f, created = filesvc.ingest_path(db, st.storage, st.settings, st.registry, vehicle=vehicle, path=session.path,
                                      src=part, size=session.size, sha256=session.sha256, uploader=p.uploader,
@@ -313,6 +316,12 @@ def _finalize(request: Request, db: Session, session: UploadSession, p: Principa
         raise
     # the lock is released by _append, which still holds it; it leaves the registry only now the row is gone
     up._locks.pop(session.id, None)
+    try:  # the last file of a pending folder may need no processing: nothing else would retry adoption
+        if vehiclesvc.adopt_if_known(db, vid):
+            db.commit()
+    except Exception:
+        db.rollback()
+        logging.getLogger(__name__).exception("could not merge pending vehicle %s", vid)
     return f
 
 

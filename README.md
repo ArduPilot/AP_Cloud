@@ -591,7 +591,9 @@ Commands: `ap-cloud processors | rerun [--processor NAME] [--file ID] [--all] | 
   flight page lets you choose). A signed file URL is `/f/<id>/<name>?exp=…&sig=…`; a flight share
   link opens a read-only page with the track and signed file links. They are stateless: they cannot
   be revoked individually, but changing `APCLOUD_SECRET_KEY` (or deleting `/data/secret_key`)
-  invalidates all of them and all sessions.
+  invalidates all of them and all sessions. **That key also encrypts the sign-in client secret saved
+  through the web page and the SupportProxy passphrases**: after changing it, enter the sign-in
+  settings again (Admin) and expect the stored passphrases to stop working.
 
 ## Configuration
 

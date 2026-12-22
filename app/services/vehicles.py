@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import VEHICLE_TYPES, File, Flight, Job, UploadSession, Vehicle, VehicleAutopilot, utcnow
@@ -187,13 +187,24 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle) -> None:
 
 def adopt_if_known(db: Session, vehicle_id: int) -> Vehicle | None:
     """A pending vehicle whose autopilot already belongs to exactly one confirmed vehicle *is* that vehicle:
-    merge it in. Returns the vehicle it was merged into, or None (left for a person to decide)."""
+    merge it in. Returns the vehicle it was merged into, or None (left for a person to decide).
+
+    The checks run after taking the write lock, so no other job, upload or confirmation can change what they read."""
+    db.commit()  # end any read snapshot first
+    db.execute(update(Vehicle).where(Vehicle.id == vehicle_id).values(status=Vehicle.status))  # the write lock
+    db.expire_all()
+    merged = _adopt(db, vehicle_id)
+    if merged is None:
+        db.commit()
+    return merged
+
+
+def _adopt(db: Session, vehicle_id: int) -> Vehicle | None:
     v = db.get(Vehicle, vehicle_id)
-    if v is not None:
-        db.refresh(v)  # a person may have confirmed it while its job ran
     if v is None or v.status != "pending" or not v.autopilots:
         return None
-    if db.scalar(select(func.count()).select_from(Job).where(Job.vehicle_id == v.id, Job.state.in_(("queued", "running")))):
+    if db.scalar(select(func.count()).select_from(Job).where(Job.vehicle_id == v.id, Job.job_class != "heavy",
+                                                                  Job.state.in_(("queued", "running")))):
         return None  # more of the folder is still being identified: it may hold another aircraft's logs
     if v.tokens or db.scalar(select(func.count()).select_from(UploadSession).where(UploadSession.vehicle_id == v.id)):
         return None  # still receiving an upload; the next processed file tries again

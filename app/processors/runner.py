@@ -162,6 +162,11 @@ def apply_result(db: Session, settings: Settings, vehicle: Vehicle, file: File, 
             flight = db.get(Flight, file.flight_id)
         elif start is not None:
             flight = filesvc.find_overlapping_flight(db, vehicle.id, start, end)
+        if flight is not None:  # logs of two different autopilots are never one flight
+            have, new = (flight.summary or {}).get("autopilot"), (fd.get("summary") or {}).get("autopilot")
+            if isinstance(have, dict) and isinstance(new, dict) and have.get("cpu_id") and new.get("cpu_id") \
+                    and have["cpu_id"] != new["cpu_id"]:
+                flight = None
         if flight is None:
             flight = Flight(vehicle_id=vehicle.id, start_utc=start, end_utc=end, summary={})
             db.add(flight)

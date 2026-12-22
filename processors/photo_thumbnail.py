@@ -45,7 +45,7 @@ def main():
         if raw:
             try:
                 taken = datetime.strptime(str(raw), "%Y:%m:%d %H:%M:%S")
-                off = sub.get(36880)  # OffsetTimeOriginal e.g. "+10:00"
+                off = sub.get(36881)  # OffsetTimeOriginal e.g. "+10:00"
                 if off:
                     sign = -1 if off[0] == "-" else 1
                     hh, mm = off[1:].split(":")
