@@ -304,7 +304,7 @@ def _finalize(request: Request, db: Session, session: UploadSession, p: Principa
     f, created = filesvc.ingest_path(db, st.storage, st.settings, st.registry, vehicle=vehicle, path=session.path,
                                      src=part, size=session.size, sha256=session.sha256, uploader=p.uploader,
                                      metadata=session.meta)
-    key = f.storage_key
+    key, fid, fsha = f.storage_key, f.id, f.sha256
     up._hashers.pop(session.id, None)
     try:
         db.delete(session)
@@ -317,8 +317,11 @@ def _finalize(request: Request, db: Session, session: UploadSession, p: Principa
     # the lock is released by _append, which still holds it; it leaves the registry only now the row is gone
     up._locks.pop(session.id, None)
     try:  # the last file of a pending folder may need no processing: nothing else would retry adoption
-        if vehiclesvc.adopt_if_known(db, vid, st.storage):
+        merged = vehiclesvc.adopt_if_known(db, vid, st.storage)
+        if merged:
             db.commit()
+            if db.get(File, fid) is None:  # adoption dropped it as a duplicate: report the file that stays
+                f = db.scalar(select(File).where(File.vehicle_id == merged.id, File.sha256 == fsha).order_by(File.id)) or f
     except Exception:
         db.rollback()
         logging.getLogger(__name__).exception("could not merge pending vehicle %s", vid)

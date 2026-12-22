@@ -262,6 +262,14 @@ def parse_utc(v) -> datetime | None:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
+def merge_summary(old: dict, new: dict) -> dict:
+    """Merge flight summaries. Values from a .bin (the richest source) win; others only fill gaps."""
+    new = {k: v for k, v in new.items() if v is not None}
+    if old.get("source") == "bin" and new.get("source") != "bin":
+        return {**new, **old}
+    return {**old, **new}
+
+
 def find_overlapping_flight(db: Session, vehicle_id: int, start, end, margin_s: int = 0) -> Flight | None:
     start, end = parse_utc(start), parse_utc(end) or parse_utc(start)
     if not start:

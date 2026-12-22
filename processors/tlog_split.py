@@ -65,8 +65,8 @@ def main():
         flights.append(cur)
 
     from datetime import datetime, timezone
-    if len(sysids) > 1:  # two aircraft on one link: the one boot banner cannot name both, so name neither
-        autopilot = None
+    if len(sysids) > 1:  # two aircraft on one link: one arm state and banner cannot serve both, so make no flights
+        autopilot, flights = None, []
     result_flights = []
     split = len(flights) > 1
     for i, f in enumerate(flights, 1):

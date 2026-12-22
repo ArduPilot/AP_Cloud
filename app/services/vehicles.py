@@ -160,10 +160,12 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
     Logical paths embed the vehicle name, so they are rewritten; a path already taken in ``dst`` keeps both
     files (the moved one gets the usual ``~hash`` suffix). Stored objects do not move."""
     old, new = src.name + "/", dst.name + "/"
+    kept: dict[int, int] = {}  # deleted duplicate -> the file that stays
     for f in list(db.scalars(select(File).where(File.vehicle_id == src.id))):
         path = new + f.path[len(old):] if f.path.startswith(old) else f.path
-        same = filesvc.find_file(db, dst.id, path)
+        same = filesvc.find_stored(db, dst.id, path, f.sha256)  # at path, or already kept under its ~hash name
         if same is not None and same.sha256 == f.sha256:  # the destination already holds this very file
+            kept[f.id] = same.id
             if f.flight_id is not None and same.flight_id is None:
                 same.flight_id = f.flight_id
             if storage is not None:
@@ -175,6 +177,11 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
             path = filesvc.unique_path(db, dst.id, path, f.sha256)
         f.path, f.vehicle_id = path, dst.id
         db.flush()
+    if kept:  # outputs of a dropped duplicate now belong to the kept file
+        for g in db.scalars(select(File).where(File.vehicle_id == dst.id, File.parent_ids.is_not(None))):
+            if any(i in kept for i in g.parent_ids):
+                g.parent_ids = [kept.get(i, i) for i in g.parent_ids]
+        db.flush()
     retarget_jobs(db, list(db.scalars(select(Job).where(Job.vehicle_id == src.id))), dst.id)
     for fl in list(db.scalars(select(Flight).where(Flight.vehicle_id == src.id))):
         twin = filesvc.find_overlapping_flight(db, dst.id, fl.start_utc, fl.end_utc) if fl.start_utc else None
@@ -183,6 +190,13 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
         if twin is not None and not (a_cpu and b_cpu and a_cpu != b_cpu):  # the same flight, already known here
             for f in list(fl.files):
                 f.flight_id = twin.id
+            if fl.start_utc and (twin.start_utc is None or fl.start_utc < twin.start_utc):
+                twin.start_utc = fl.start_utc
+            if fl.end_utc and (twin.end_utc is None or fl.end_utc > twin.end_utc):
+                twin.end_utc = fl.end_utc
+            twin.summary = filesvc.merge_summary(twin.summary or {}, fl.summary or {})
+            if fl.track:
+                twin.track = fl.track
             db.flush()
             db.expire(fl)
             db.delete(fl)
@@ -225,6 +239,8 @@ def _adopt(db: Session, vehicle_id: int, storage=None) -> Vehicle | None:
     if db.scalar(select(func.count()).select_from(Job).where(Job.vehicle_id == v.id, Job.job_class != "heavy",
                                                                   Job.state.in_(("queued", "running")))):
         return None  # more of the folder is still being identified: it may hold another aircraft's logs
+    if any(f.meta.get("mixed_aircraft") for f in db.scalars(select(File).where(File.vehicle_id == v.id))):
+        return None  # a log of two aircraft cannot be filed under one of them
     if v.tokens or db.scalar(select(func.count()).select_from(UploadSession).where(UploadSession.vehicle_id == v.id)):
         return None  # still receiving an upload; the next processed file tries again
     owners = list(db.scalars(

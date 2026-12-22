@@ -138,12 +138,7 @@ def execute(proc: Processor, input_path: Path, metadata: dict, work: Path, setti
     return code, text[-LOG_LIMIT:], out_dir
 
 
-def merge_summary(old: dict, new: dict) -> dict:
-    """Merge flight summaries. Values from a .bin (the richest source) win; others only fill gaps."""
-    new = {k: v for k, v in new.items() if v is not None}
-    if old.get("source") == "bin" and new.get("source") != "bin":
-        return {**new, **old}
-    return {**old, **new}
+merge_summary = filesvc.merge_summary
 
 
 def apply_result(db: Session, settings: Settings, vehicle: Vehicle, file: File, result: dict) -> dict[str, int | None]:
