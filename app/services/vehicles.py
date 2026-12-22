@@ -154,6 +154,9 @@ def drop_if_empty_pending(db: Session, vehicle: Vehicle | None) -> None:
     db.flush()
 
 
+MATCH_MARGIN_S = 120  # as Settings.flight_match_margin_s
+
+
 def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None:
     """Move everything of ``src`` (files, flights, jobs, autopilots) into ``dst`` and delete ``src``.
 
@@ -161,6 +164,7 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
     files (the moved one gets the usual ``~hash`` suffix). Stored objects do not move."""
     old, new = src.name + "/", dst.name + "/"
     kept: dict[int, int] = {}  # deleted duplicate -> the file that stays
+    incoming: list[File] = []
     renamed: dict[str, str] = {}  # derived-output folder of a parent that got a ~hash name -> its new folder
     for f in sorted(db.scalars(select(File).where(File.vehicle_id == src.id)), key=lambda x: len(x.path)):
         path = new + f.path[len(old):] if f.path.startswith(old) else f.path
@@ -171,6 +175,9 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
         same = filesvc.find_stored(db, dst.id, path, f.sha256)  # at path, or already kept under its ~hash name
         if same is not None and same.sha256 == f.sha256:  # the destination already holds this very file
             kept[f.id] = same.id
+            if same.path != path and "/" in path:  # its outputs sit under the kept copy's name
+                d = path.rsplit("/", 1)[0] + "/.derived/"
+                renamed[d + path.rsplit("/", 1)[1] + "/"] = d + same.path.rsplit("/", 1)[1] + "/"
             if f.flight_id is not None and same.flight_id is None:
                 same.flight_id = f.flight_id
             if storage is not None:
@@ -185,6 +192,7 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
                 renamed[d + path.rsplit("/", 1)[1] + "/"] = d + moved.rsplit("/", 1)[1] + "/"
             path = moved
         f.path, f.vehicle_id = path, dst.id
+        incoming.append(f)
         db.flush()
     if kept:  # outputs of a dropped duplicate now belong to the kept file
         for g in db.scalars(select(File).where(File.vehicle_id == dst.id, File.parent_ids.is_not(None))):
@@ -207,13 +215,20 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
             if fl.track:
                 twin.track = fl.track
             db.flush()
-            filesvc.attach_unattached(db, twin, 0)
+            filesvc.attach_unattached(db, twin, MATCH_MARGIN_S)
             db.expire(fl)
             db.delete(fl)
         else:
             fl.vehicle_id = dst.id
             db.flush()
-            filesvc.attach_unattached(db, fl, 0)
+            filesvc.attach_unattached(db, fl, MATCH_MARGIN_S)
+    for f in incoming:  # media that came without a flight may belong to a flight the destination already has
+        if f.flight_id is None and not f.is_derived and f.meta.get("start_utc"):
+            fl = filesvc.find_overlapping_flight(db, dst.id, f.meta.get("start_utc"),
+                                                 f.meta.get("end_utc") or f.meta.get("start_utc"), MATCH_MARGIN_S)
+            if fl is not None:
+                f.flight_id = fl.id
+    db.flush()
     have = {a.cpu_id: a for a in dst.autopilots}
     for a in list(src.autopilots):
         keep = have.get(a.cpu_id)

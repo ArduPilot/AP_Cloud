@@ -36,7 +36,7 @@ def parse_flight_number(text: str) -> int | None:
     return int(t)
 
 
-def _place(db: Session, f: File, vehicle: Vehicle, path: str, *, strict: bool) -> None:
+def _place(db: Session, f: File, vehicle: Vehicle, path: str, *, strict: bool) -> str:
     clash = filesvc.find_file(db, vehicle.id, path)
     if clash is not None and clash.id != f.id:
         if strict:
@@ -44,6 +44,7 @@ def _place(db: Session, f: File, vehicle: Vehicle, path: str, *, strict: bool) -
         path = filesvc.unique_path(db, vehicle.id, path, f.sha256)
     f.vehicle_id, f.path = vehicle.id, path
     db.flush()
+    return path
 
 
 def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, folder: str,
@@ -103,9 +104,18 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
         mates = [m for m in carry.files if m not in moved]
         for m in list(mates):
             mates += [d for d in descendants(db, m) if d not in mates and d not in moved]
-        for m in mates:
+        renamed: dict[str, str] = {}  # derived folder of a mate that got a ~hash name -> its new folder
+        for m in mates:  # a mate comes before its own outputs
             rest = m.path[len(old_prefix):] if m.path.startswith(old_prefix) else m.path
-            _place(db, m, vehicle, f"{vehicle.name}/{rest}", strict=False)
+            want = f"{vehicle.name}/{rest}"
+            for was, now in renamed.items():
+                if want.startswith(was):
+                    want = now + want[len(was):]
+                    break
+            got = _place(db, m, vehicle, want, strict=False)
+            if got != want and "/" in want:
+                d = want.rsplit("/", 1)[0] + "/.derived/"
+                renamed[d + want.rsplit("/", 1)[1] + "/"] = d + got.rsplit("/", 1)[1] + "/"
         moved += mates
         carry.vehicle_id = vehicle.id
     if not whole_flight:
