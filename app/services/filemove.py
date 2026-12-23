@@ -105,7 +105,8 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
         for m in list(mates):
             mates += [d for d in descendants(db, m) if d not in mates and d not in moved]
         renamed: dict[str, str] = {}  # derived folder of a mate that got a ~hash name -> its new folder
-        for m in mates:  # a mate comes before its own outputs
+        mates.sort(key=lambda x: len(x.path))  # a mate comes before its own outputs
+        for m in mates:
             rest = m.path[len(old_prefix):] if m.path.startswith(old_prefix) else m.path
             want = f"{vehicle.name}/{rest}"
             for was, now in renamed.items():

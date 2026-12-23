@@ -298,4 +298,6 @@ def attach_unattached(db: Session, flight: Flight, margin_s: int) -> None:
         s = parse_utc(f.meta.get("start_utc"))
         e = parse_utc(f.meta.get("end_utc")) or s
         if s and s <= fe + m and e >= flight.start_utc - m:
-            f.flight_id = flight.id
+            best = find_overlapping_flight(db, flight.vehicle_id, s, e, margin_s)
+            if best is None or best.id == flight.id:  # back-to-back flights: the closest one claims it
+                f.flight_id = flight.id
