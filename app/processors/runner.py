@@ -150,6 +150,7 @@ def apply_result(db: Session, settings: Settings, vehicle: Vehicle, file: File, 
                                       filesvc.parse_utc(file.meta.get("end_utc")))
     output_flights: dict[str, int | None] = {}
     margin = settings.flight_match_margin_s
+    made: list[Flight] = []
     for fd in result.get("flights") or []:
         start, end = filesvc.parse_utc(fd.get("start_utc")), filesvc.parse_utc(fd.get("end_utc"))
         flight = None
@@ -190,6 +191,8 @@ def apply_result(db: Session, settings: Settings, vehicle: Vehicle, file: File, 
             file.flight_id = flight.id
         for out_name in fd.get("outputs") or []:
             output_flights[out_name] = flight.id
+        made.append(flight)
+    for flight in made:  # after all the flights of this log exist, so each photo goes to its best one
         filesvc.attach_unattached(db, flight, margin)
     att = result.get("attach_to_flight")
     if isinstance(att, dict) and file.flight_id is None:

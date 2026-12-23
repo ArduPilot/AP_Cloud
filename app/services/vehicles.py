@@ -200,6 +200,7 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
                 g.parent_ids = [kept.get(i, i) for i in g.parent_ids]
         db.flush()
     retarget_jobs(db, list(db.scalars(select(Job).where(Job.vehicle_id == src.id))), dst.id)
+    touched: list[Flight] = []
     for fl in list(db.scalars(select(Flight).where(Flight.vehicle_id == src.id))):
         twin = filesvc.find_overlapping_flight(db, dst.id, fl.start_utc, fl.end_utc) if fl.start_utc else None
         a_cpu = ((fl.summary or {}).get("autopilot") or {}).get("cpu_id")
@@ -215,13 +216,15 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
             if fl.track:
                 twin.track = fl.track
             db.flush()
-            filesvc.attach_unattached(db, twin, MATCH_MARGIN_S)
+            touched.append(twin)
             db.expire(fl)
             db.delete(fl)
         else:
             fl.vehicle_id = dst.id
             db.flush()
-            filesvc.attach_unattached(db, fl, MATCH_MARGIN_S)
+            touched.append(fl)
+    for fl in touched:  # only now are all the moved flights in place to compete for a photo
+        filesvc.attach_unattached(db, fl, MATCH_MARGIN_S)
     for f in incoming:  # media that came without a flight may belong to a flight the destination already has
         if f.flight_id is None and not f.is_derived and f.meta.get("start_utc"):
             fl = filesvc.find_overlapping_flight(db, dst.id, f.meta.get("start_utc"),

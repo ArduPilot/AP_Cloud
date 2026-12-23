@@ -288,12 +288,15 @@ def find_overlapping_flight(db: Session, vehicle_id: int, start, end, margin_s: 
 
 
 def attach_unattached(db: Session, flight: Flight, margin_s: int) -> None:
-    """Attach flightless files of this vehicle whose recorded time range overlaps the flight."""
+    """Attach flightless media of this vehicle whose recorded time range overlaps the flight. A file placed this way
+    (``auto_flight``) may later move to a better-matching flight; one placed by a person never does."""
     if not flight.start_utc:
         return
     m = timedelta(seconds=margin_s)
     fe = flight.end_utc or flight.start_utc
-    for f in db.scalars(select(File).where(File.vehicle_id == flight.vehicle_id, File.flight_id.is_(None),
+    for f in db.scalars(select(File).where(File.vehicle_id == flight.vehicle_id,
+                                           File.flight_id.is_(None) | (File.flight_id != flight.id)
+                                           & File.meta["auto_flight"].as_boolean(),
                                            File.kind.in_(("video", "photo", "tlog", "bin")))):
         s = parse_utc(f.meta.get("start_utc"))
         e = parse_utc(f.meta.get("end_utc")) or s
@@ -301,3 +304,4 @@ def attach_unattached(db: Session, flight: Flight, margin_s: int) -> None:
             best = find_overlapping_flight(db, flight.vehicle_id, s, e, margin_s)
             if best is None or best.id == flight.id:  # back-to-back flights: the closest one claims it
                 f.flight_id = flight.id
+                f.meta = {**f.meta, "auto_flight": True}
