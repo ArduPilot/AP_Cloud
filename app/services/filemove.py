@@ -120,8 +120,9 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
         moved += mates
         carry.vehicle_id = vehicle.id
     if not whole_flight:
-        file.flight_id = flight.id if flight else None
-        if file.meta.get("auto_flight"):  # chosen by a person now
+        chosen = flight.id if flight else None
+        file.flight_id = chosen
+        if file.meta.get("auto_flight") and chosen != old_flight_id:  # a person picked another flight
             file.meta = {k: v for k, v in file.meta.items() if k != "auto_flight"}
         for k in kids:
             if k.flight_id == old_flight_id:

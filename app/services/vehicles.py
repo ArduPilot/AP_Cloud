@@ -225,12 +225,12 @@ def merge_vehicle(db: Session, src: Vehicle, dst: Vehicle, storage=None) -> None
             touched.append(fl)
     for fl in touched:  # only now are all the moved flights in place to compete for a photo
         filesvc.attach_unattached(db, fl, MATCH_MARGIN_S)
-    for f in incoming:  # media that came without a flight may belong to a flight the destination already has
-        if f.flight_id is None and not f.is_derived and f.meta.get("start_utc"):
+    for f in incoming:  # media without a flight, or placed by time only, may fit a flight the destination has
+        if (f.flight_id is None or f.meta.get("auto_flight")) and not f.is_derived and f.meta.get("start_utc"):
             fl = filesvc.find_overlapping_flight(db, dst.id, f.meta.get("start_utc"),
                                                  f.meta.get("end_utc") or f.meta.get("start_utc"), MATCH_MARGIN_S)
-            if fl is not None:
-                f.flight_id = fl.id
+            if fl is not None and fl.id != f.flight_id:
+                filesvc.auto_place(db, f, fl.id)
     db.flush()
     have = {a.cpu_id: a for a in dst.autopilots}
     for a in list(src.autopilots):

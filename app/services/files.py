@@ -287,6 +287,19 @@ def find_overlapping_flight(db: Session, vehicle_id: int, start, end, margin_s: 
     return best
 
 
+def auto_place(db: Session, f: File, flight_id: int) -> None:
+    """Put ``f`` on a flight chosen by matching times. Marked ``auto_flight``, so a better flight may take it later;
+    the files derived from it (thumbnails ...) follow."""
+    old = f.flight_id
+    f.flight_id = flight_id
+    f.meta = {**f.meta, "auto_flight": True}
+    if old != flight_id and "/" in f.path:
+        pre = f.path.rsplit("/", 1)[0] + "/.derived/" + f.name + "/"
+        for k in db.scalars(select(File).where(File.vehicle_id == f.vehicle_id, File.path.startswith(pre, autoescape=True))):
+            if k.flight_id == old:
+                k.flight_id = flight_id
+
+
 def attach_unattached(db: Session, flight: Flight, margin_s: int) -> None:
     """Attach flightless media of this vehicle whose recorded time range overlaps the flight. A file placed this way
     (``auto_flight``) may later move to a better-matching flight; one placed by a person never does."""
@@ -303,5 +316,4 @@ def attach_unattached(db: Session, flight: Flight, margin_s: int) -> None:
         if s and s <= fe + m and e >= flight.start_utc - m:
             best = find_overlapping_flight(db, flight.vehicle_id, s, e, margin_s)
             if best is None or best.id == flight.id:  # back-to-back flights: the closest one claims it
-                f.flight_id = flight.id
-                f.meta = {**f.meta, "auto_flight": True}
+                auto_place(db, f, flight.id)

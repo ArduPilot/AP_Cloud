@@ -198,7 +198,7 @@ def apply_result(db: Session, settings: Settings, vehicle: Vehicle, file: File, 
     if isinstance(att, dict) and file.flight_id is None:
         fl = filesvc.find_overlapping_flight(db, vehicle.id, att.get("start_utc"), att.get("end_utc"), margin)
         if fl:
-            file.flight_id = fl.id
+            filesvc.auto_place(db, file, fl.id)
     return output_flights
 
 
