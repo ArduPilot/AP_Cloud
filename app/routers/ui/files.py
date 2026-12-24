@@ -152,7 +152,11 @@ def file_panel_save(file_id: int, request: Request, vehicle: str = Form(""), new
                     raise filemove.MoveError(f"You can only move files between vehicles you manage; {v.name} belongs to someone else.")
         elif f.vehicle.status != "pending" and not auth.can_manage_vehicle(user, f.vehicle):
             raise filemove.MoveError(f"You can only change files of vehicles you manage; {f.vehicle.name} belongs to someone else.")
-        filemove.update_file(db, request.app.state.settings, f, target, folder, filemove.parse_flight_number(flight))
+        if flight.strip().lower() == "new":  # chosen now, so a flight made meanwhile is never joined by mistake
+            number = (db.scalar(select(func.max(Flight.id))) or 0) + 1
+        else:
+            number = filemove.parse_flight_number(flight)
+        filemove.update_file(db, request.app.state.settings, f, target, folder, number)
         db.commit()
     except filemove.MoveError as e:
         db.rollback()
@@ -203,7 +207,7 @@ def file_panel_delete(file_id: int, request: Request, sha256: str = Form(""), us
                       db: Session = Depends(get_db)):
     f = file_or_404(db, file_id)
     if sha256 and sha256 != f.sha256:  # the panel is stale: this id now names another file
-        raise HTTPException(409, "That file has changed. Reload the page.")
+        return panel_response(request, db, user, f, error=t("That file has changed. Reload the page."))
     name, vehicle, flight_id = f.name, f.vehicle, f.flight_id
     keys = filesvc.delete_file(db, request.app.state.storage, f)
     vehiclesvc.drop_if_empty_pending(db, vehicle)

@@ -24,8 +24,8 @@
 {% elif part == 'form' %}<input name="folder" value="{{ folder }}" size="22" placeholder="{{ t('(top level)') }}">{% endif %}{% endcall %}
 {% call(part) editable(t('Flight'), can_edit, hx_post=save, hx_target='#file-panel', hidden={'vehicle': f.vehicle_id, 'folder': folder}) %}
 {% if part == 'view' %}{% if f.flight_id %}<a href="/flights?flight={{ f.flight_id }}">{{ t('Flight #{n}', n=f.flight_id) }}</a>{% else %}<span class="muted">{{ t('none') }}</span>{% endif %}
-{% elif part == 'buttons' %} <button type="button" class="btn small" title="{{ t('Edit, starting from the next unused flight number') }}"
- onclick="const d = this.closest('dd'); d.classList.add('editing'); d.querySelector('input[name=flight]').value = '#{{ next_flight }}'">{{ t('New flight #') }}</button>
+{% elif part == 'buttons' %} <button type="button" class="btn small" title="{{ t('Edit; a new flight number is chosen when you save') }}"
+ onclick="const d = this.closest('dd'); d.classList.add('editing'); d.querySelector('input[name=flight]').value = 'new'">{{ t('New flight #') }}</button>
 {% elif part == 'form' %}<input name="flight" value="{{ flightval }}" size="6" placeholder="{{ t('none') }}">
  <span class="muted">{{ t('Any number works; one that does not exist yet is created. Blank = no flight.') }}</span>{% endif %}{% endcall %}
 {% for label, value in details %}<dt>{{ t(label) }}</dt><dd>

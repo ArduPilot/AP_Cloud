@@ -64,7 +64,7 @@ MESSAGES = {
     "Delete {name} and anything derived from it? This cannot be undone.": "{name} と、そこから作られたものをすべて削除しますか？ この操作は元に戻せません。",
     "File Type": "ファイル種別", "Folder": "フォルダ", "Flight": "フライト", "Uploaded": "アップロード日時",
     "(new vehicle…)": "(新しい機体…)", "new vehicle name": "新しい機体の名前", "(top level)": "(最上位)", "none": "なし",
-    "Flight #{n}": "フライト #{n}", "Edit, starting from the next unused flight number": "未使用の次のフライト番号から編集します",
+    "Flight #{n}": "フライト #{n}", "That file has changed. Reload the page.": "ファイルが変更されました。ページを再読み込みしてください。", "Edit; a new flight number is chosen when you save": "編集します。新しいフライト番号は保存時に決まります",
     "New flight #": "新規フライト番号",
     "Any number works; one that does not exist yet is created. Blank = no flight.": "どの番号でも構いません。まだない番号は新しく作られます。空欄 = フライトなし。",
     "unknown": "不明", "No flight was created from this log": "このログからはフライトが作成されませんでした",

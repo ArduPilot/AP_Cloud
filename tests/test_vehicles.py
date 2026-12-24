@@ -185,7 +185,7 @@ def test_stale_delete_does_not_remove_another_file(env):
     with env.sf() as db:
         fid = db.scalar(select(File.id).where(File.path == "Plane1/a.txt"))
     r = admin.post(f"/file-panel/{fid}/delete", data={"csrf": admin.csrf, "sha256": "0" * 64})
-    assert r.status_code == 409
+    assert "That file has changed" in r.text
     with env.sf() as db:
         assert db.get(File, fid) is not None
 
@@ -775,7 +775,7 @@ def test_a_file_can_be_given_a_flight_number_that_does_not_exist_yet(env):
     with env.sf() as db:
         photo = db.scalar(select(File).where(File.path == "Plane1/d/p.jpg"))
         fid, vid = photo.id, photo.vehicle_id
-    assert "#2" in admin.get(f"/file-panel/{fid}").text and "New flight #" in admin.get(f"/file-panel/{fid}").text
+    assert "New flight #" in admin.get(f"/file-panel/{fid}").text
     r = admin.post(f"/file-panel/{fid}/save", data={"csrf": admin.csrf, "vehicle": str(vid), "folder": "d", "flight": "#42"})
     assert "Saved." in r.text and "Flight #42" in r.text
     with env.sf() as db:

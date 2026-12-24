@@ -125,7 +125,7 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
         if file.meta.get("auto_flight") and chosen != old_flight_id:  # a person picked another flight
             file.meta = {k: v for k, v in file.meta.items() if k != "auto_flight"}
         for k in kids:
-            if k.flight_id == old_flight_id:
+            if k.flight_id == old_flight_id and not k.meta.get("own_flight"):
                 k.flight_id = file.flight_id
 
     for m in moved:  # a file never stays in a flight that belongs to another vehicle
