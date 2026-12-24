@@ -985,3 +985,18 @@ def test_a_flight_of_a_pending_vehicle_comes_along_when_a_real_vehicle_claims_it
         assert db.get(Flight, flight_id).vehicle_id == plane1
         assert db.get(Vehicle, pending) is None                      # nothing left to confirm
         assert {f.flight_id for f in db.scalars(select(File)) if f.path.endswith(("1.BIN", "notes.txt"))} == {flight_id}
+
+
+def test_moving_a_pending_split_log_links_its_autopilot_to_the_new_vehicle(env):
+    env.upload(any_token(env), "Unknown-1", "d/m.tlog", (FIXTURES / "two_flights.tlog").read_bytes())
+    uid = env.user("admin")
+    target = env.vehicle("Plane9", owner=uid)
+    env.worker().drain(60)
+    admin = env.login(uid)
+    with env.sf() as db:
+        tl = db.scalar(select(File).where(File.path == "Unknown-1/d/m.tlog"))
+        fid = tl.id
+    r = admin.post(f"/file-panel/{fid}/save", data={"csrf": admin.csrf, "vehicle": str(target), "folder": "d", "flight": ""})
+    assert "Saved." in r.text
+    with env.sf() as db:
+        assert [a.cpu_id for a in db.get(Vehicle, target).autopilots] == [CPU]

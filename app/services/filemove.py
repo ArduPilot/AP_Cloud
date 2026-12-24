@@ -73,8 +73,11 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
                             | ({"autopilot": m["autopilot"]} if isinstance(m.get("autopilot"), dict) else {}))
             db.add(flight)
             db.flush()
-            if db.get_bind().dialect.name == "postgresql":  # an explicit id does not advance the sequence
-                db.execute(text("SELECT setval(pg_get_serial_sequence('flights', 'id'), (SELECT max(id) FROM flights))"))
+            if flight_id is not None and db.get_bind().dialect.name == "postgresql":
+                # an explicit id does not advance the sequence; raise it, never lower it
+                seq = db.scalar(text("SELECT pg_get_serial_sequence('flights', 'id')"))
+                db.execute(text(f"SELECT setval(:s, GREATEST(:m, (SELECT last_value FROM {seq})))"),
+                           {"s": seq, "m": flight.id})
             flight_id = flight.id
     changed_vehicle = vehicle.id != file.vehicle_id
     whole_flight = changed_vehicle and old_flight is not None and flight_id == old_flight.id
@@ -143,6 +146,7 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
             fl = db.get(Flight, fid)
             if fl is not None and fl.vehicle_id != vehicle.id and all(x.id in moved_ids for x in fl.files):
                 fl.vehicle_id = vehicle.id
+                vehiclesvc.learn_from_flight(db, vehicle, fl)  # a split log has no flight of its own to learn from
         db.flush()
     if changed_vehicle or carry is not None:
         ids = [m.id for m in moved]
