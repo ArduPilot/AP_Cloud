@@ -1,0 +1,153 @@
+/* Look and feel follows ArduPilot/SupportProxy: a blue title bar with the logo at the left and pill buttons
+   for the menu that turn blue for the current page. */
+:root { --blue:#3a7cb3; --blue-dark:#2a5e88; --blue-pale:#e6f0fa; --link:#2050a0; --line:#ccc; --bg:#fafafa;
+  --fg:#222; --muted:#667; --bad:#b03030; --ok:#1b7f3b; --warn:#a15c00; }
+* { box-sizing:border-box; }
+html { font-family:system-ui,sans-serif; color:var(--fg); background:var(--bg); }
+body { margin:0; padding:1rem; max-width:1200px; margin-inline:auto; font-size:15px; line-height:1.45; }
+
+header.titlebar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.4rem 1rem;
+  background:var(--blue); color:#fff; border-bottom:1px solid var(--blue-dark); padding:.4rem .8rem; margin:-1rem -1rem 1rem; }
+header.titlebar h1 { font-size:1.2rem; margin:0; color:#fff; }
+header.titlebar .brand { display:flex; align-items:center; gap:.6rem; text-decoration:none; color:inherit; }
+header.titlebar .brand .ver { color:#c3c8d4; font-size:.85rem; align-self:flex-end; padding-bottom:.35rem; }
+header.titlebar .brand .logo { height:2.4rem; width:auto; display:block; }
+header.titlebar .who { display:flex; align-items:center; gap:.8rem; font-size:.9rem; white-space:nowrap; margin-left:auto; }
+header.titlebar .who form { display:inline; margin:0; }
+header.titlebar .who a, header.titlebar .who button { background:#fff; color:var(--blue); border:1px solid var(--blue-dark);
+  border-radius:6px; padding:.3rem .8rem; font:inherit; font-size:.9rem; cursor:pointer; text-decoration:none; }
+header.titlebar .who a:hover, header.titlebar .who button:hover { background:var(--blue-pale); }
+
+nav.main-nav { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:0 0 1rem; }
+nav.main-nav a { padding:.4rem .9rem; border:1px solid #b8c4d0; border-radius:6px; background:#fff; color:var(--link);
+  text-decoration:none; font-size:.95rem; }
+nav.main-nav a:hover { background:var(--blue-pale); }
+nav.main-nav a.current { background:var(--blue); border-color:var(--blue-dark); color:#fff; }
+nav.main-nav a.admin-first { margin-left:1rem; }
+
+main { padding:.5rem 0; }
+h1 { margin-top:0; } h2 { margin-top:1.6rem; }
+a { color:var(--link); }
+code, pre { background:#eef1f5; padding:.1rem .3rem; border-radius:3px; }
+pre { padding:.6rem; overflow:auto; max-height:20rem; }
+.muted { color:var(--muted); }
+footer.version { margin:2rem 1rem .5rem; color:#888; font-size:.85rem; text-align:right; }
+
+table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); }
+th, td { text-align:left; padding:.35rem .6rem; border-bottom:1px solid #e3e3e3; vertical-align:top; }
+th { background:#eee; font-weight:600; }
+tr:nth-child(even) td { background:#f7f7f7; }
+
+.card { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1rem; margin:.8rem 0; }
+input, select, textarea { font:inherit; padding:.25rem .4rem; }
+label { margin-right:.8rem; }
+form.inline { display:inline; }
+.btn, button.btn { display:inline-block; padding:.3rem .8rem; border:1px solid #b8c4d0; color:var(--link); background:#fff;
+  border-radius:6px; text-decoration:none; cursor:pointer; font:inherit; font-size:.9rem; margin:.1rem .1rem .1rem 0; }
+.btn:hover { background:var(--blue-pale); }
+.btn.primary { background:var(--blue); border-color:var(--blue-dark); color:#fff; }
+.btn.primary:hover { background:var(--blue-dark); }
+.btn.danger { color:var(--bad); border-color:var(--bad); }
+.flash { background:var(--blue-pale); border:1px solid #b8d4f0; padding:.6rem 1rem; border-radius:4px; margin-bottom:1rem; }
+.token { background:#fff7d6; border:1px solid #e6cf6a; padding:.8rem; border-radius:4px; word-break:break-all; }
+.state-done { color:var(--ok); } .state-failed { color:var(--bad); } .state-stale, .state-queued { color:var(--muted); }
+.state-running { color:var(--warn); }
+.badge { display:inline-block; padding:0 .5rem; border-radius:10px; font-size:.8rem; background:#eef1f5; color:#445; }
+.badge.pending { background:#fff0c2; color:#7a5200; }
+
+#map, .flight-map { height:340px; border:1px solid var(--line); border-radius:6px; margin:.8rem 0; }
+.flight-map { position:relative; overflow:hidden; min-width:240px; min-height:200px; max-width:100%; }
+.map-grip { position:absolute; right:0; bottom:0; width:18px; height:18px; z-index:1000; cursor:nwse-resize; touch-action:none;
+  background:linear-gradient(135deg, transparent 0 45%, #6b7785 45% 52%, transparent 52% 62%, #6b7785 62% 69%, transparent 69% 79%, #6b7785 79% 86%, transparent 86%); }  /* drag it to resize the map */
+.gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:.8rem; }
+.gallery figure { margin:0; background:#fff; border:1px solid var(--line); padding:.4rem; border-radius:6px; }
+.gallery img { width:100%; height:140px; object-fit:cover; } .gallery figcaption { font-size:.8rem; word-break:break-all; }
+progress { width:100%; }
+
+/* dashboard */
+.tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin:0 0 1rem; align-items:center; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:.5rem .8rem; margin:.8rem 0 1.2rem; }
+.tile { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; background:#fff;
+  border:1px solid var(--line); border-radius:6px; padding:.5rem .9rem; }
+.tile .l { color:var(--muted); } .tile .n { font-size:1.25rem; font-weight:600; font-variant-numeric:tabular-nums; }
+.attention { background:#fff8e1; border:1px solid #e6cf6a; border-radius:6px; padding:.6rem 1rem; margin:.8rem 0; }
+.attention h2 { margin:.2rem 0 .4rem; font-size:1.05rem; }
+.attention ul { margin:.2rem 0; padding-left:1.2rem; } .attention li { margin:.4rem 0; }
+.allclear { background:#eaf6ec; border:1px solid #9bcaa5; border-radius:6px; padding:.5rem 1rem; margin:.8rem 0; }
+
+/* vehicle page */
+.vehicle-detail { display:grid; grid-template-columns:minmax(220px,340px) 1fr; gap:1.2rem; margin:.8rem 0; }
+@media (max-width:760px) { .vehicle-detail { grid-template-columns:1fr; } }
+.vehicle-pic { width:100%; aspect-ratio:3/2; object-fit:cover; border:1px solid var(--line); border-radius:6px; background:#fff; display:block; }
+dl.facts { display:grid; grid-template-columns:max-content 1fr; gap:.25rem 1rem; margin:0; }
+dl.facts dt { font-weight:600; } dl.facts dd { margin:0; }
+.mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.9em; }
+
+/* Tabulator, tuned to the rest of the page */
+.apcloud-grid { margin:.6rem 0; font-size:.92rem; border-color:var(--line); }
+.tabulator { border:1px solid var(--line); border-radius:4px; background:#fff; }
+.tabulator .tabulator-header { background:#eee; border-bottom:1px solid var(--line); }
+.tabulator .tabulator-header .tabulator-col { background:#eee; border-right:1px solid #ddd; }
+.tabulator-row { border-bottom:1px solid #e8e8e8; min-height:30px; }
+.tabulator-row.tabulator-row-even { background:#f7f7f7; }
+.tabulator-row.clickable { cursor:pointer; }
+.tabulator-row.tabulator-selectable:hover, .tabulator-row.clickable:hover { background:var(--blue-pale); }
+.tabulator-row.selected, .tabulator-row.selected.tabulator-row-even { background:#cfe3f5; font-weight:600; }
+.tabulator-row .tabulator-cell a { text-decoration:none; } .tabulator-row .tabulator-cell a:hover { text-decoration:underline; }
+.grid-thumb { height:24px; width:36px; object-fit:cover; border-radius:3px; vertical-align:middle; }
+
+.titlerow { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+.titlerow h1, .titlerow h3 { margin:0; }
+.titlerow { margin-bottom:.4rem; }
+h3 a { text-decoration:none; } h3 a:hover { text-decoration:underline; }
+dl.facts .ap { margin-bottom:.35rem; }
+
+/* filter boxes sit above the column labels */
+.tabulator .tabulator-header .tabulator-col { flex-direction:column-reverse; }
+.tabulator .tabulator-header .tabulator-col .tabulator-header-filter { margin-bottom:3px; }
+.tabulator .tabulator-header .tabulator-header-filter input { padding:1px 4px; font-size:.85rem; }
+
+.flash.error { background:#fbe3e1; border-color:#e3a5a0; }
+.metaform { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; margin:.6rem 0 .2rem; }
+.metaform label { margin:0; }
+.filepanel h3 { margin:0; word-break:break-all; }
+.filepanel details { margin-top:.6rem; }
+
+/* processing: name at the left, state in the middle, Re-run at the right */
+.jobs h4 { margin:.8rem 0 .3rem; }
+.jobrow { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center; gap:.5rem; padding:.2rem 0; border-bottom:1px solid #eee; }
+.jobrow .jobstate { text-align:center; } .jobrow .jobact { text-align:right; }
+.jobrow .btn { margin:0; }
+pre.joblog { margin:.2rem 0 .4rem; max-height:8rem; font-size:.8rem; } pre.joblog.failed { background:#fbe3e1; }
+.deleterow { margin-top:.8rem; text-align:right; }
+
+/* an editable fact on the vehicle page: value + Edit button, swapped for a small form while editing */
+dl.facts dd form.edit { display:none; margin:0; }
+dl.facts dd.editing form.edit { display:block; }
+dl.facts dd.editing .view { display:none; }
+.btn.small { padding:.1rem .5rem; font-size:.85em; }
+
+/* the Live table on the Dashboard */
+table.live td { vertical-align:top; }
+.dot { display:inline-block; width:.7rem; height:.7rem; border-radius:50%; background:#9aa4ae; margin-right:.3rem; }
+.dot.on { background:#2e9e4f; }
+
+/* the Logs page */
+pre.logtext { background:#fff; border:1px solid var(--line); padding:.6rem .8rem; overflow:auto; max-height:70vh; font-size:.8rem; white-space:pre-wrap; word-break:break-word; }
+
+/* line icons */
+.ico { width:1.05em; height:1.05em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-.17em; margin-right:.4em; flex:none; }
+h1 .ico { width:.95em; height:.95em; margin-right:.45em; vertical-align:-.1em; }
+h2 .ico { margin-right:.35em; }
+
+/* the Flights date range sits in the same row as the period buttons */
+.tabs .sep { width:1px; align-self:stretch; background:var(--line); margin:0 .4rem; }
+form.range { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:0; }
+
+/* the language drop-down in the title bar */
+.who form.lang { display:inline; margin-left:.6rem; }
+.who form.lang select { font:inherit; padding:.15rem .3rem; }
+
+/* Support link on the Vehicles page: the camera's settings beside the ground station's */
+.support-cols { display:flex; flex-wrap:wrap; gap:.6rem 3rem; margin:.5rem 0; }
+.support-cols > div > div { margin:.1rem 0; }

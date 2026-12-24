@@ -1,0 +1,109 @@
+{% extends "base.html" %}{% from "_grid.html" import grid %}
+{% from "_fields.html" import editable with context %}
+{% block content %}
+<div class="titlerow"><h1>{{ icon('vehicles') }}{{ t('Vehicles') }}</h1>
+{% if can_create %}<button class="btn primary" type="button" onclick="document.getElementById('add-vehicle').hidden = !document.getElementById('add-vehicle').hidden">{{ icon('plus') }}{{ t('Add vehicle') }}</button>{% endif %}</div>
+{% if can_create %}<form id="add-vehicle" method="post" action="/vehicles" class="card" hidden><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>{{ t('Name') }} <input name="name" required placeholder="Plane1"></label>
+<label>{{ t('Type') }} <select name="vehicle_type"><option value="">{{ t('(learn from first log)') }}</option>{% for t in VEHICLE_TYPES %}<option>{{ t }}</option>{% endfor %}</select></label>
+<button class="btn primary">{{ icon('plus') }}{{ t('Create') }}</button>
+<span class="muted">{{ t('The name is also the camera’s “Folder” setting.') }}</span></form>{% endif %}
+{{ grid("vehicles-grid", vehicle_rows, vehicle_columns, filters=true, filter_values=({"status": status} if status else none), page_size=10, selected=(v.id if v else none), placeholder=t("No vehicles yet."), sort={"column": "name", "dir": "asc"}) }}
+
+{% if v %}
+<h2>{{ v.name }} {% if v.status == 'pending' %}<span class="badge pending">{{ t('pending') }}</span>{% endif %}</h2>
+{% if v.status == 'pending' %}<div class="attention">{{ t('This vehicle was created automatically by an upload. Merge with an existing vehicle or create a new one below.') }}
+{% if merge_targets %}<div style="margin-top:.4rem"><form class="inline" method="post" action="/vehicles/{{ v.id }}/merge"><input type="hidden" name="csrf" value="{{ csrf }}">
+<select name="into" aria-label="{{ t('Existing vehicle') }}">{% for mt in merge_targets %}<option value="{{ mt.id }}">{{ mt.name }}</option>{% endfor %}</select>
+<button class="btn primary">{{ t('Merge with existing vehicle') }}</button></form></div>{% endif %}
+{% if can_create %}<div style="margin-top:.4rem"><form class="inline" method="post" action="/vehicles/{{ v.id }}/confirm"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input name="name" value="{{ v.name }}" size="18" aria-label="{{ t('Vehicle name') }}"><button class="btn primary">{{ icon('plus') }}{{ t('Create vehicle') }}</button></form></div>{% endif %}</div>{% endif %}
+{% if same_as %}<div class="attention">{{ t('An autopilot of this vehicle has also flown') }}
+{% for o in same_as %}<a href="/vehicles/{{ o.id }}">{{ o.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. {{ t('Is it the same vehicle under two names?') }}</div>{% endif %}
+<div class="vehicle-detail">
+ <div>
+  <img class="vehicle-pic" src="{{ image_url(v) }}" alt="{{ v.name }}" style="width:100%;max-width:340px;height:auto;aspect-ratio:3/2;object-fit:cover">
+  {% if can_manage %}<div style="margin-top:.4rem"><button type="button" class="btn small" onclick="document.getElementById('pic-edit').hidden = !document.getElementById('pic-edit').hidden">{{ t('Update vehicle picture') }}</button></div>
+  <div id="pic-edit" class="card" hidden>
+  <form method="post" action="/vehicles/{{ v.id }}/image" enctype="multipart/form-data">
+   <input type="hidden" name="csrf" value="{{ csrf }}">
+   <input type="file" name="image" accept="image/*" required>
+   <button class="btn primary small">{{ t('Replace picture') if v.image_key else t('Upload picture') }}</button></form>
+  {% if v.image_key %}<form class="inline" method="post" action="/vehicles/{{ v.id }}/image/delete" style="margin-top:.4rem"><input type="hidden" name="csrf" value="{{ csrf }}">
+   <button class="btn small">{{ icon('trash') }}{{ t('Remove picture') }}</button></form>{% endif %}</div>{% endif %}
+ </div>
+ <div>
+  <dl class="facts">
+   {% set rename = '/vehicles/%d/rename'|format(v.id) %}
+   {% call(part) editable(t('Name'), can_manage, action=rename, hidden={'vehicle_type': v.vehicle_type or '', 'notes': v.notes}) %}
+   {% if part == 'view' %}<strong>{{ v.name }}</strong>{% elif part == 'form' %}<input name="name" value="{{ v.name }}" size="24" required>{% endif %}{% endcall %}
+   {% call(part) editable(t('Type'), can_manage, action=rename, hidden={'name': v.name, 'notes': v.notes}) %}
+   {% if part == 'view' %}{{ v.vehicle_type or '—' }}{% elif part == 'form' %}<select name="vehicle_type"><option value="">{{ t('(unknown)') }}</option>{% for t in VEHICLE_TYPES %}<option {{ 'selected' if t == v.vehicle_type }}>{{ t }}</option>{% endfor %}</select>{% endif %}{% endcall %}
+   <dt>{{ t('Flights') }}</dt><dd>{{ stats.flights }}</dd>
+   <dt>{{ t('Total flight time') }}</dt><dd>{{ stats.duration_s|dur }}</dd>
+   <dt>{{ t('Total distance') }}</dt><dd>{{ (stats.distance_m / 1000)|round(1) }} km</dd>
+   <dt>{{ t('Last flight') }}</dt><dd>{% if stats.last_flight %}<a href="/flights?flight={{ stats.last_flight.id }}">{{ stats.last_flight.start_utc|dt }}</a>{% else %}—{% endif %}</dd>
+   <dt>{{ t('Last location') }}</dt><dd>{% if stats.last_location %}{% set lat, lon = stats.last_location %}
+     <a href="https://www.openstreetmap.org/?mlat={{ lat }}&amp;mlon={{ lon }}#map=14/{{ lat }}/{{ lon }}" target="_blank" rel="noopener">{{ '%.5f'|format(lat) }}, {{ '%.5f'|format(lon) }}</a>{% else %}—{% endif %}</dd>
+   <dt>{{ t('Autopilots') }}</dt><dd>{% for a in v.autopilots %}<div class="ap"><span class="mono">{{ a.board or '?' }} {{ a.cpu_id }}</span><br>
+     <small class="muted">{{ t('last seen') }} <a href="/flights?vehicle={{ v.id }}&amp;date_from={{ a.last_seen.strftime('%Y-%m-%d') }}&amp;date_to={{ a.last_seen.strftime('%Y-%m-%d') }}">{{ a.last_seen|dt }}</a></small></div>
+     {% else %}<span class="muted">{{ t('none yet — read from the board/CPU id in a flight controller .bin log (logs from the camera do not have one)') }}</span>{% endfor %}</dd>
+   <dt>{{ t('Firmware') }}</dt><dd>{{ stats.firmware or t('unknown') }}</dd>
+   <dt>{{ t('Files') }}</dt><dd>{{ stats.files }}</dd>
+   {% call(part) editable(t('Notes'), can_manage, action=rename, hidden={'name': v.name, 'vehicle_type': v.vehicle_type or ''}) %}
+   {% if part == 'view' %}{{ v.notes or '—' }}{% elif part == 'form' %}<input name="notes" value="{{ v.notes }}" size="40">{% endif %}{% endcall %}
+  </dl>
+</div>
+</div>
+
+{% if support_on or support %}
+<div class="card" style="margin-top:.8rem"><strong>{{ icon('live') }}{{ t('Support link') }}</strong>
+{% if support %}
+<div class="support-cols">
+ <div><div class="muted">{{ t('Camera settings') }}</div>
+  <div><span class="muted">{{ t('Proxy host') }}</span> <span class="mono">{{ support.host }}</span></div>
+  <div><span class="muted">{{ t('MAVLink port') }}</span> <span class="mono">{{ support.entry.port1 }}</span></div>
+  {% if support.passphrase %}<div><span class="muted">{{ t('MAVLink signing') }}</span> {{ t('on') }}</div>
+  <div><span class="muted">{{ t('passphrase') }}</span> <span class="mono">{{ support.passphrase }}</span></div>
+  {% for p in support.entry.video_ports %}<div><span class="muted">{{ t(support.video_labels[loop.index0]) }}</span> <span class="mono">{{ p }}</span></div>{% endfor %}{% endif %}
+ </div>
+ <div><div class="muted">{{ t('GCS connection') }}</div>
+  <div><span class="muted">{{ t('host') }}</span> <span class="mono">{{ support.host }}</span></div>
+  <div><span class="muted">{{ t('UDPCl port') }}</span> <span class="mono">{{ support.entry.port2 }}</span></div>
+  <div><span class="muted">{{ t('passphrase') }}</span> {% if support.passphrase %}<span class="mono">{{ support.passphrase }}</span>{% else %}<span class="muted">{{ t('ask an administrator') }}</span>{% endif %}</div>
+ </div>
+</div>
+{% if support.passphrase %}<details><summary>{{ t('As camera.ini text') }}</summary><pre class="mono">{{ support.camera }}</pre></details>
+<div style="margin-top:.4rem">{% if support.web %}<a class="btn small primary" target="_blank" rel="noopener" href="{{ support.web.rstrip('/') }}/video/">{{ icon('play') }}{{ t('Watch live') }}</a>
+{% if support.viewer %}<a class="btn small" target="_blank" rel="noopener" href="{{ support.viewer }}">{{ icon('external') }}{{ t('Open in viewer') }}</a>{% endif %}
+<a class="btn small" target="_blank" rel="noopener" href="{{ support.web }}" title="{{ t('Sign in with port {port} and the passphrase', port=support.entry.port2) }}">{{ icon('external') }}{{ t('Open support proxy') }}</a>{% endif %}
+<form class="inline" method="post" action="/vehicles/{{ v.id }}/support/delete" onsubmit="return confirm({{ t('Remove the SupportProxy link? A camera using it will stop connecting.')|tojson|forceescape }})"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small">{{ icon('trash') }}{{ t('Remove link') }}</button></form></div>{% endif %}
+{% elif user.role == 'admin' %} <form class="inline" method="post" action="/vehicles/{{ v.id }}/support"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small">{{ icon('plus') }}{{ t('Create support link') }}</button></form>
+{% else %} <span class="muted">{{ t('none yet — ask an administrator') }}</span>{% endif %}</div>
+{% endif %}
+
+<h3><a href="/flights?vehicle={{ v.id }}">{{ t('Flights') }}</a></h3>
+{{ grid("vehicle-flights", flight_rows, flight_columns, filters=true, page_size=10, placeholder=t("No flights yet."), sort={"column": "start", "dir": "desc"}) }}
+<div class="titlerow"><h3><a href="/files/{{ v.name|urlencode }}">{{ t('Files') }}</a></h3>
+{% if can_create %}<a class="btn" href="/upload?vehicle={{ v.name|urlencode }}">{{ icon('upload') }}{{ t('Upload') }}</a>{% endif %}</div>
+{{ grid("vehicle-files", file_rows, file_columns, filters=true, page_size=10, placeholder=t("No files yet."), sort={"column": "created", "dir": "desc"}) }}
+
+{% if can_manage %}
+<h3 id="cloud-upload">{{ t('Cloud Upload Settings') }}</h3>
+<div class="card"><table>
+<tr><th>{{ t('Server URL') }}</th><td><code>{{ settings.base_url }}</code></td></tr>
+<tr><th>{{ t('Folder') }}</th><td><code>{{ v.name }}</code> ({{ t('subfolders allowed, e.g.') }} <code>{{ v.name }}/2026-12-08</code>)</td></tr>
+<tr><th>{{ t('Token') }}</th><td>{{ t('one of the tokens below (shown once when created)') }}</td></tr></table>
+<table style="margin-top:.8rem"><tr><th>{{ t('Token label') }}</th><th>{{ t('Created') }}</th><th>{{ t('Last used') }}</th><th>{{ t('Status') }}</th><th></th></tr>
+{% for tok in v.tokens %}<tr><td>{{ tok.label }}</td><td>{{ tok.created_at|dt }}</td><td>{{ tok.last_used_at|dt }}</td><td>{{ t('revoked') if tok.revoked else t('active') }}</td>
+<td>{% if not tok.revoked %}<form class="inline" method="post" action="/vehicles/{{ v.id }}/tokens/{{ tok.id }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger">{{ icon('trash') }}{{ t('Revoke') }}</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">{{ t('No tokens.') }}</td></tr>{% endfor %}</table>
+<form method="post" action="/vehicles/{{ v.id }}/tokens" style="margin-top:.8rem"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>{{ t('Label') }} <input name="label" value="camera"></label><button class="btn primary">{{ icon('plus') }}{{ t('Create upload token') }}</button></form>
+{% if new_token %}<div class="token" style="margin-top:.8rem"><strong>{{ t('New upload token — copy it now, it will not be shown again:') }}</strong><br><code>{{ new_token }}</code></div>{% endif %}</div>
+{% endif %}
+{% else %}
+<p class="muted">{{ t('Select a vehicle above to see its details.') }}</p>
+{% endif %}
+
+{% endblock %}

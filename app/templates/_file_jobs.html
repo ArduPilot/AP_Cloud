@@ -1,0 +1,10 @@
+{# The processing planned or done for a file. Refreshes itself while any is queued or running. #}
+<div id="jobs-{{ f.id }}" class="jobs"{% if pending %} hx-get="/file-panel/{{ f.id }}/jobs" hx-trigger="load delay:2s" hx-swap="outerHTML"{% endif %}>
+<h4>{{ t('Processing') }}</h4>
+{% for j in jobs %}
+<div class="jobrow"><span class="jobname">{{ j.processor }}</span>
+ <span class="jobstate state-{{ j.state }}">{{ t(j.state) }}</span>
+ <span class="jobact">{% if can_edit and j.state in ('failed', 'stale', 'done') %}<button class="btn" hx-post="/file-panel/{{ f.id }}/rerun/{{ j.id }}" hx-target="#jobs-{{ f.id }}" hx-swap="outerHTML">{{ icon('refresh') }}{{ t('Re-run') }}</button>{% endif %}</span></div>
+{% if j.log %}<pre class="joblog{{ ' failed' if j.state == 'failed' }}">{{ j.log }}</pre>{% endif %}
+{% else %}<p class="muted">{{ t('No processing is planned for this file.') }}</p>{% endfor %}
+</div>

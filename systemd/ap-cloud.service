@@ -1,0 +1,26 @@
+[Unit]
+Description=AP_Cloud web app
+Documentation=https://github.com/ArduPilot/AP_Cloud
+After=network-online.target
+Wants=network-online.target
+# Stop restarting a binary that is genuinely broken: 5 failures within 60 s puts the unit into the
+# failed state for an operator to look at (journalctl -u ap-cloud shows why). After fixing it:
+# systemctl reset-failed ap-cloud && systemctl start ap-cloud
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=apcloud
+Group=apcloud
+WorkingDirectory=/var/lib/ap-cloud
+# All settings are APCLOUD_* variables in this file (see .env.example); it holds the Google client secret,
+# so it is readable by root and the apcloud group only.
+EnvironmentFile=/etc/ap-cloud/env
+# Listens on the local machine only: Caddy (or nginx) in front of it holds the public address and the certificate.
+ExecStart=/opt/ap-cloud/venv/bin/ap-cloud serve --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

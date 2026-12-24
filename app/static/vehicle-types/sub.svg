@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" role="img" aria-label="Submarine">
+<rect width="360" height="240" rx="10" fill="#e6f0fa"/>
+<g fill="none" stroke="#2a5e88" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="170" cy="130" rx="130" ry="44" fill="#3a7cb3"/><path d="M140 88 L146 56 L196 56 L202 88"/>
+<line x1="170" y1="56" x2="170" y2="34"/><line x1="170" y1="34" x2="190" y2="34"/><path d="M300 110 L330 92 L330 168 L300 150"/>
+<circle cx="116" cy="130" r="10" fill="#e6f0fa"/><circle cx="170" cy="130" r="10" fill="#e6f0fa"/><circle cx="224" cy="130" r="10" fill="#e6f0fa"/>
+</g>
+</svg>

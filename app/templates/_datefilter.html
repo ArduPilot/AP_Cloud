@@ -1,0 +1,13 @@
+{# The period buttons and the From / To boxes of the Flights and Files pages. keep = other query values the links and form must carry. #}
+{% macro datebar(period, date_from, date_to, keep={}) %}
+<div class="tabs"><span class="muted">{{ t('Show') }}</span>
+{% for key, label in (('day', t('Last 24 hours')), ('week', t('Last 7 days')), ('month', t('Last 30 days')), ('all', t('All time'))) %}
+<a class="btn {{ 'primary' if period == key }}" href="?period={{ key }}{{ '&' ~ (keep|urlencode) if keep }}">{{ label }}</a>{% endfor %}
+<span class="sep" aria-hidden="true"></span>
+<form method="get" class="range">
+{% for k, v in keep.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+<label>{{ t('From') }} <input type="date" name="date_from" value="{{ date_from }}" onclick="try{this.showPicker()}catch(e){}"></label>
+<label>{{ t('To') }} <input type="date" name="date_to" value="{{ date_to }}" onclick="try{this.showPicker()}catch(e){}"></label>
+<button class="btn{{ ' primary' if period == 'custom' }}">{{ icon('save') }}{{ t('Filter') }}</button>
+{% if period == 'custom' %}<a class="btn" href="?{{ keep|urlencode }}">{{ icon('close') }}{{ t('Clear') }}</a>{% endif %}</form></div>
+{% endmacro %}

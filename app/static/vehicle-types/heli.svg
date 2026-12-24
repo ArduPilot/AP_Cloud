@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" role="img" aria-label="Helicopter">
+<rect width="360" height="240" rx="10" fill="#e6f0fa"/>
+<g fill="none" stroke="#2a5e88" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="70" y1="60" x2="250" y2="60"/><line x1="160" y1="60" x2="160" y2="82"/>
+<ellipse cx="160" cy="118" rx="62" ry="38" fill="#3a7cb3"/><line x1="214" y1="108" x2="318" y2="92"/>
+<circle cx="322" cy="88" r="14"/><line x1="100" y1="178" x2="220" y2="178"/><line x1="125" y1="152" x2="120" y2="178"/><line x1="195" y1="152" x2="200" y2="178"/>
+</g>
+</svg>

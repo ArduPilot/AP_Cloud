@@ -1,2 +1,11 @@
-node_modules
-logs
+__pycache__/
+*.pyc
+.venv/
+data/
+*.egg-info/
+.pytest_cache/
+viewer-dist/
+.env
+websplat/
+build/
+logs/

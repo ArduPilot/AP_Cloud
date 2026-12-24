@@ -1,0 +1,14 @@
+{% if rows %}<h2>{{ icon('live') }}{{ t('Live') }} <small class="muted" style="font-weight:400">{{ t('connected to the support proxy in the last minute') }}</small></h2>
+<table class="live">
+<thead><tr><th>{{ t('Vehicle') }}</th><th>{{ t('Status') }}</th><th>{{ t('Last known position') }}</th><th>{{ t('Video') }}</th><th>{{ t('GCS connection') }}</th></tr></thead>
+<tbody>{% for r in rows %}<tr>
+<td><a href="/vehicles/{{ r.vehicle.id }}">{{ r.vehicle.name }}</a></td>
+<td>{% if r.online %}<span class="dot on"></span> {{ t('Online') }} {{ r.uptime|dur }}{% else %}<span class="dot"></span> {{ t('Offline {n} s ago', n=r.ago) }}{% endif %}</td>
+<td>{% if r.position %}<a href="https://www.openstreetmap.org/?mlat={{ r.position[0] }}&amp;mlon={{ r.position[1] }}#map=16/{{ r.position[0] }}/{{ r.position[1] }}" target="_blank" rel="noopener" title="{{ t('Show on OpenStreetMap') }}">{{ '%.5f'|format(r.position[0]) }}, {{ '%.5f'|format(r.position[1]) }}</a>{% else %}<span class="muted">{{ t('none yet') }}</span>{% endif %}</td>
+<td>{% if web %}<a class="btn primary" href="{{ web.rstrip('/') }}/video/" target="_blank" rel="noopener">{{ icon('play') }}{{ t('Watch live') }}</a>{% endif %}
+{% if r.viewer %}<a class="btn" href="{{ r.viewer }}" target="_blank" rel="noopener">{{ icon('external') }}{{ t('Open in viewer') }}</a>{% endif %}
+{% if web %}<br><span class="muted">{{ t('Watch live: sign in with port {port} and the passphrase', port=r.entry.port2) if r.passphrase else t('Watch live: sign in with port {port}', port=r.entry.port2) }}</span>{% endif %}</td>
+<td>{{ t('host') }}: <span class="mono">{{ host }}</span><br>{{ t('UDPCl port') }}: <span class="mono">{{ r.entry.port2 }}</span><br>
+{{ t('passphrase') }}: {% if r.passphrase %}<span class="mono">{{ r.passphrase }}</span>{% else %}<span class="muted">{{ t('ask an administrator') }}</span>{% endif %}</td>
+</tr>{% endfor %}</tbody></table>
+{% endif %}

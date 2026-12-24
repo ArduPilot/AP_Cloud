@@ -1,0 +1,71 @@
+# One command: docker compose up -d
+# Copy .env.example to .env and set at least APCLOUD_DOMAIN / APCLOUD_BASE_URL and the OIDC client.
+x-app-env: &app-env
+  APCLOUD_DATA_DIR: /data
+  APCLOUD_BASE_URL: ${APCLOUD_BASE_URL:-https://localhost}
+  APCLOUD_OIDC_ISSUER: ${APCLOUD_OIDC_ISSUER:-https://accounts.google.com}
+  APCLOUD_OIDC_CLIENT_ID: ${APCLOUD_OIDC_CLIENT_ID:-}
+  APCLOUD_OIDC_CLIENT_SECRET: ${APCLOUD_OIDC_CLIENT_SECRET:-}
+  APCLOUD_SIGNUP_POLICY: ${APCLOUD_SIGNUP_POLICY:-invite}
+  APCLOUD_STORAGE_BACKEND: ${APCLOUD_STORAGE_BACKEND:-local}
+  APCLOUD_S3_ENDPOINT: ${APCLOUD_S3_ENDPOINT:-}
+  APCLOUD_S3_BUCKET: ${APCLOUD_S3_BUCKET:-}
+  APCLOUD_S3_ACCESS_KEY: ${APCLOUD_S3_ACCESS_KEY:-}
+  APCLOUD_S3_SECRET_KEY: ${APCLOUD_S3_SECRET_KEY:-}
+  APCLOUD_S3_REGION: ${APCLOUD_S3_REGION:-us-east-1}
+  APCLOUD_MAX_UPLOAD_SIZE: ${APCLOUD_MAX_UPLOAD_SIZE:-53687091200}
+  APCLOUD_CORS_ORIGINS: ${APCLOUD_CORS_ORIGINS:-}
+  APCLOUD_LIGHT_CONCURRENCY: ${APCLOUD_LIGHT_CONCURRENCY:-2}
+  APCLOUD_HEAVY_ENABLED: ${APCLOUD_HEAVY_ENABLED:-false}
+  APCLOUD_RETENTION_VIDEO_DAYS: ${APCLOUD_RETENTION_VIDEO_DAYS:-180}
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      # With local storage Caddy serves the files; with S3 the app redirects to signed bucket URLs.
+      APCLOUD_ACCEL_REDIRECT: ${APCLOUD_ACCEL_REDIRECT:-true}
+    volumes:
+      - apcloud-data:/data
+      - ${APCLOUD_WEBSPLAT_HOST_DIR:-./websplat}:/app/websplat:ro   # a built WebSplat release (see the README); empty = not installed
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    build: .
+    command: ["ap-cloud", "worker"]
+    restart: unless-stopped
+    environment: *app-env
+    volumes:
+      - apcloud-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      APCLOUD_DOMAIN: ${APCLOUD_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - apcloud-data:/apcloud:ro        # lets Caddy serve /apcloud/objects directly
+      - caddy-data:/data          # Caddy's own state (certificates)
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  apcloud-data:
+  caddy-data:
+  caddy-config:

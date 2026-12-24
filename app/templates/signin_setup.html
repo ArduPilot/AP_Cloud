@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}
+<h1>{{ t('Set up sign-in') }}</h1>
+<p>{{ t('This server needs to know how people sign in. Enter the client ID and secret from your Google Cloud Console, then you sign in and become the administrator.') }}</p>
+{% set form_action = "/setup/sign-in" %}{% set form_error = error %}{% set form_msg = "" %}{% set can_reset = false %}
+{% include "_signin_form.html" %}
+{% endblock %}

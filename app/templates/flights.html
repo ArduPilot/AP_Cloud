@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "_grid.html" import grid %}{% from "_datefilter.html" import datebar %}
+{% block head %}<link rel="stylesheet" href="{{ static_v('vendor/leaflet.css') }}"><script src="{{ static_v('vendor/leaflet.js') }}"></script>{% endblock %}
+{% block content %}
+<h1>{{ icon('flights') }}{{ t('Flights') }}</h1>
+{{ datebar(period, date_from, date_to, {'vehicle': vehicle_id} if vehicle_id else {}) }}
+{% set panel = {"url": "/flight-panel/{id}", "target": "flight-panel"} %}
+<p class="muted">{{ t('Click a flight (or use ↑ ↓) to see its track and files below.') }}</p>
+{{ grid("flights-grid", flight_rows, flight_columns, filters=true, panel=panel, selected=selected, page_size=25, placeholder=t("No flights yet. Upload a .bin or .tlog and it will appear here once processed."), sort={"column": "start", "dir": "desc"}) }}
+<div id="flight-panel" data-id="{{ selected or '' }}">{{ panel_html|safe }}</div>
+<script src="{{ static_v('flightmap.js') }}"></script>
+{% endblock %}

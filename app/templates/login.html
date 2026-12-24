@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}
+<h1>AP_Cloud</h1>
+<p>{{ t('Flight logs, telemetry, video and photos for ArduPilot vehicles.') }}</p>
+{% if configured %}<p><a class="btn primary" href="/login">{{ t('Sign in') }}</a></p>
+{% else %}<div class="card"><p><strong>{{ t('This server has not been set up yet.') }}</strong></p>
+<p>{{ t('If you installed it, run this on the server to get your one-time setup link, then open the link:') }}</p>
+<pre>sudo systemd-run --quiet --pipe --wait -p User=apcloud -p EnvironmentFile=/etc/ap-cloud/env -p WorkingDirectory=/var/lib/ap-cloud /opt/ap-cloud/venv/bin/ap-cloud setup-link</pre>
+<p>{{ t('With Docker:') }} <code>docker compose exec app ap-cloud setup-link</code></p>
+<p class="muted">{{ t('Otherwise, ask the administrator of this server.') }}</p></div>{% endif %}
+{% endblock %}

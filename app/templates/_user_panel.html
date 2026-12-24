@@ -1,0 +1,16 @@
+{% from "_fields.html" import editable with context %}{# The details of one user, below the Users grid on the Admin page. #}
+<div class="card filepanel" data-user="{{ u.id }}">
+<div class="titlerow"><h3>{{ u.display_name or u.email }}</h3><span class="badge">{{ u.role }}</span></div>
+{% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+<dl class="facts">
+<dt>{{ t('Email') }}</dt><dd>{{ u.email }}</dd>
+<dt>{{ t('Name') }}</dt><dd>{{ u.display_name or '—' }}</dd>
+{% call(part) editable(t('Role'), True, hx_post='/user-panel/%d/role'|format(u.id), hx_target='#user-panel') %}
+{% if part == 'view' %}{{ u.role }}
+{% elif part == 'form' %}<select name="role">{% for r in roles %}<option {{ 'selected' if r == u.role }}>{{ r }}</option>{% endfor %}</select>
+<span class="muted">{{ t('admin: everything · member: upload and edit · viewer: look only') }}</span>{% endif %}{% endcall %}
+<dt>{{ t('Sign-in') }}</dt><dd>{{ u.oidc_issuer or t('invited, not signed in yet') }}</dd>
+<dt>{{ t('Added') }}</dt><dd>{{ u.created_at|dt }}</dd>
+</dl>
+</div>

@@ -1,0 +1,22 @@
+{# The sign-in settings form. Needs: signin, signin_override, redirect_uri, csrf, form_action, form_error, form_msg, can_reset #}
+<div class="card" id="signin">
+{% if form_error %}<p class="error">{{ form_error }}</p>{% endif %}{% if form_msg %}<p class="ok">{{ form_msg }}</p>{% endif %}
+<p>{{ t('People sign in with their Google account (or another OpenID Connect provider). To register this server with Google, follow “Registering a Google OAuth client” in the README, using this redirect URI:') }}</p>
+<p><code>{{ redirect_uri }}</code></p>
+<p class="muted">{{ t('Currently:') }}
+{% if signin.configured %}{{ t('using the settings saved on this page.') if signin.source == 'web page' else t("using the server's environment settings (APCLOUD_OIDC_*).") }}
+{{ t('Client ID') }} <code>{{ signin.client_id }}</code>.{% else %}{{ t('no client ID and secret saved yet.') }}{% endif %}</p>
+<form method="post" action="{{ form_action }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+<p><label>{{ t('Client ID') }}<br><input name="client_id" size="70" value="{{ signin.client_id }}" required autocomplete="off" spellcheck="false"
+placeholder="1234567890-abc123.apps.googleusercontent.com"></label></p>
+<p><label>{{ t('Client secret') }}<br><input name="client_secret" type="password" size="40" autocomplete="new-password" spellcheck="false"
+{% if signin.configured %}placeholder="{{ t('saved: leave blank to keep it') }}"{% else %}placeholder="GOCSPX-..." required{% endif %}></label>
+<span class="muted">{{ t('It is stored encrypted and never shown again.') }}</span></p>
+<details><summary>{{ t('Provider (Google unless you changed it)') }}</summary>
+<p><label>{{ t('Provider address') }} <input name="issuer" size="50" value="{{ signin.issuer }}" spellcheck="false"></label><br>
+<span class="muted">{{ t("Another OpenID Connect provider's address, or github. People are recognised by provider and account: changing the provider means everyone is a new person and needs inviting again.") }}</span></p></details>
+<p><button class="btn primary">{{ icon('save') }}{{ t('Save') }}</button></p>
+</form>
+{% if can_reset and signin_override %}<form method="post" action="/admin/signin/reset" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="btn" onclick="return confirm({{ t('Go back to the settings in the server environment?')|tojson|forceescape }})">{{ t('Use the environment settings again') }}</button></form>{% endif %}
+</div>

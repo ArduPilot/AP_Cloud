@@ -1,0 +1,7 @@
+[Unit]
+Description=Give SupportProxy the TLS certificate Caddy renewed
+After=caddy.service supportproxy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/supportproxy-cert-sync.sh HOSTNAME

@@ -1,0 +1,151 @@
+{% extends "base.html" %}{% from "_grid.html" import grid %}{% block content %}
+<h1>{{ icon('upload') }}{{ t('Upload') }}</h1>
+<div class="card">
+<p><input type="file" id="files" multiple> <button class="btn primary" id="go">{{ icon('upload') }}{{ t('Upload') }}</button></p>
+<p class="muted" style="margin:0">{% if target %}{{ t('Files go into the vehicle {name}.', name=('<strong>'|safe ~ target ~ '</strong>'|safe))|safe }}{% else %}{{ t('You choose the vehicle afterwards: logs are matched to a vehicle by their autopilot when it is known, otherwise you name a new one below.') }}{% endif %}
+{{ t('Uploads use the standard tus resumable protocol, as the cameras do: after a dropout pick the same file again and it continues.') }}</p>
+<div id="log"></div></div>
+<div id="results" hidden>
+<h2>{{ t('Uploaded files') }}</h2>
+<p class="muted">{{ t('Logs are processed once uploaded. Click a file to see what was found in it and to set its vehicle, folder and flight.') }}</p>
+<div id="upload-grid" class="apcloud-grid"></div>
+<div id="file-panel"></div>
+</div>
+<script>
+const CSRF = "{{ csrf }}", CHUNK = 8 * 1024 * 1024, TARGET = {{ target|tojson }};
+const H = {"X-CSRF-Token": CSRF};
+const TXT = {{ {"hashing": t('hashing…'), "stored": t('already stored'), "uploaded": t('uploaded'), "failed": t('FAILED'), "nothing": t('Nothing uploaded yet.')}|tojson }};
+const sha256 = (file, bar) => streamSha256(file, bar);  // SubtleCrypto cannot hash incrementally
+function streamSha256(file, bar) {
+  const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  const h = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  function block(b, o) {
+    for (let i = 0; i < 16; i++) w[i] = (b[o+4*i] << 24) | (b[o+4*i+1] << 16) | (b[o+4*i+2] << 8) | b[o+4*i+3];
+    for (let i = 16; i < 64; i++) { const s0 = rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>>3), s1 = rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>>10); w[i] = (w[i-16]+s0+w[i-7]+s1)|0; }
+    let [a,b2,c,d,e,f,g,hh] = h;
+    for (let i = 0; i < 64; i++) { const t1 = (hh + (rotr(e,6)^rotr(e,11)^rotr(e,25)) + ((e&f)^(~e&g)) + K[i] + w[i])|0, t2 = ((rotr(a,2)^rotr(a,13)^rotr(a,22)) + ((a&b2)^(a&c)^(b2&c)))|0; hh=g; g=f; f=e; e=(d+t1)|0; d=c; c=b2; b2=a; a=(t1+t2)|0; }
+    h[0]+=a; h[1]+=b2; h[2]+=c; h[3]+=d; h[4]+=e; h[5]+=f; h[6]+=g; h[7]+=hh;
+  }
+  return (async () => {
+    let carry = new Uint8Array(0), total = 0;
+    for (let pos = 0; pos < file.size; pos += 4 << 20) {
+      const part = new Uint8Array(await file.slice(pos, pos + (4 << 20)).arrayBuffer());
+      total += part.length;
+      const buf = new Uint8Array(carry.length + part.length); buf.set(carry); buf.set(part, carry.length);
+      const full = buf.length - (buf.length % 64);
+      for (let o = 0; o < full; o += 64) block(buf, o);
+      carry = buf.slice(full); bar.value = pos / file.size * 0.3;
+    }
+    const tail = new Uint8Array(((carry.length + 9 + 63) >> 6) << 6); tail.set(carry); tail[carry.length] = 0x80;
+    const dv = new DataView(tail.buffer); dv.setUint32(tail.length - 8, Math.floor(total / 0x20000000)); dv.setUint32(tail.length - 4, (total << 3) >>> 0);
+    for (let o = 0; o < tail.length; o += 64) block(tail, o);
+    return [...h].map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  })();
+}
+// tus 1.0 (https://tus.io): create the upload, then PATCH chunks from the offset the server reports
+const TUS = {"Tus-Resumable": "1.0.0"};
+const b64 = (text) => { let s = ""; for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b); return btoa(s); };
+const problem = async (res) => `${res.status} ${(await res.json().catch(() => ({}))).detail || ""}`;
+// where the server says an upload stands; anything but a plain number is an error, never "start again from zero"
+async function serverOffset(url, size) {
+  const st = await fetch(url, {method: "HEAD", headers: {...H, ...TUS}});
+  const text = st.headers.get("Upload-Offset");
+  if (st.status === 404 || st.status === 410) return null;  // gone
+  if (st.status !== 200 || !/^\d+$/.test(text || "") || +text > size) throw new Error(`could not read the upload's offset (${st.status})`);
+  return +text;
+}
+async function uploadOne(file, folder, bar, line) {
+  line.textContent = file.name + ": " + TXT.hashing;
+  const sha = await sha256(file, bar);
+  // an upload the server still holds (a dropped connection, a closed tab) continues where it stopped. The record keeps
+  // the folder it was made in: with no vehicle chosen the folder is a new name each time, so the retry must not use another.
+  // The key leaves the folder out for the same reason.
+  const key = `apcloud-upload:${TARGET ? "vehicle:" + TARGET : "none"}:${file.name}:${file.size}:${sha}`;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) { /* a record from an older page */ }
+  if (saved && (typeof saved.url !== "string" || typeof saved.folder !== "string")) saved = null;
+  if (saved) folder = saved.folder;
+  const path = [...folder.split("/"), file.name].map(encodeURIComponent).join("/");
+  // identical content already stored (also under the ~hash name a conflict gave it): nothing to send
+  const have = await fetch(`/api/v1/files/${path}?sha256=${sha}`, {headers: H});
+  if (have.ok) { const j = await have.json(); if (j.sha256 === sha && j.size === file.size) { localStorage.removeItem(key); bar.value = 1; return {text: TXT.stored, id: j.file_id}; } }
+  let url = saved ? saved.url : null, offset = 0, id = null;
+  if (url) {
+    const at = await serverOffset(url, file.size);
+    if (at === null) { url = null; localStorage.removeItem(key); } else offset = at;
+  }
+  if (!url) {
+    const meta = {folder, filename: file.name, sha256: sha, source: "browser"};
+    const created = await fetch("/api/v1/uploads", {method: "POST", headers: {...H, ...TUS, "Upload-Length": String(file.size),
+      "Upload-Metadata": Object.entries(meta).map(([k, v]) => `${k} ${b64(v)}`).join(",")}});
+    if (created.status !== 201) throw new Error(await problem(created));
+    id = +created.headers.get("X-File-Id") || null;
+    if (file.size === 0) { bar.value = 1; return {text: TXT.uploaded, id}; }  // an empty file is stored by the create request
+    url = created.headers.get("Location");
+    localStorage.setItem(key, JSON.stringify({url, folder}));
+  }
+  while (offset < file.size) {
+    const end = Math.min(offset + CHUNK, file.size);
+    const res = await fetch(url, {method: "PATCH", headers: {...H, ...TUS, "Upload-Offset": String(offset),
+      "Content-Type": "application/offset+octet-stream"}, body: file.slice(offset, end)});
+    if (res.status === 409) {  // the server is elsewhere: ask, and go on from there (a failed answer stops, it does not restart)
+      const at = await serverOffset(url, file.size);
+      if (at === null) { localStorage.removeItem(key); throw new Error("the server dropped this upload; choose the file again"); }
+      if (at === offset) throw new Error("the server refused the offset it reported");
+      offset = at; continue;
+    }
+    if (res.status !== 204) { if (res.status === 404) localStorage.removeItem(key); throw new Error(await problem(res)); }
+    const next = res.headers.get("Upload-Offset");
+    if (!/^\d+$/.test(next || "") || +next <= offset || +next > end) throw new Error("the server gave an unusable offset");
+    offset = +next; id = +res.headers.get("X-File-Id") || id;
+    bar.value = 0.3 + 0.7 * offset / file.size;
+  }
+  localStorage.removeItem(key);
+  bar.value = 1; return {text: TXT.uploaded, id};
+}
+
+// the grid of what was uploaded: created on the first upload, refreshed while the logs are processed
+const COLUMNS = {{ columns|tojson }};
+let grid = null, uploaded = [], pollTimer = null;
+function showResults(rows) {
+  document.getElementById("results").hidden = false;
+  if (grid === null) {
+    grid = apcloudGrid(document.getElementById("upload-grid"), {data: rows, columns: COLUMNS, filters: true, pageSize: 10,
+      panel: {url: "/file-panel/{id}", target: "file-panel"}, placeholder: TXT.nothing});
+    grid.on("tableBuilt", () => { if (rows.length) grid.select(rows[0].id); });
+  } else grid.replaceData(rows);
+}
+async function refresh() {
+  if (!uploaded.length) return;
+  const rows = await (await fetch("/file-rows?ids=" + uploaded.join(","))).json();
+  showResults(rows);
+  const target = document.getElementById("file-panel");
+  const sel = rows.find((r) => String(r.id) === target.dataset.id);
+  // when the selected file finishes processing, show what was found (unless the user is part-way through an edit)
+  if (sel && lastStatus[sel.id] === "processing" && sel.status !== "processing" && !target.querySelector("form.dirty")) grid.select(sel.id);
+  rows.forEach((r) => lastStatus[r.id] = r.status);
+  clearTimeout(pollTimer);
+  if (rows.some((r) => r.status === "processing")) pollTimer = setTimeout(refresh, 2000);
+}
+const lastStatus = {};
+document.getElementById("file-panel").addEventListener("input", (e) => { const f = e.target.closest("form"); if (f) f.classList.add("dirty"); });
+document.getElementById("go").onclick = async () => {
+  const log = document.getElementById("log"); log.textContent = "";
+  // no vehicle chosen: the logs go into a new pending vehicle named by the time; it is merged into a known vehicle
+  // (matched by autopilot) or created from the log afterwards, using the details below
+  const now = new Date(), p2 = (n) => String(n).padStart(2, "0");
+  const name = {{ target|tojson }} || `Unknown-${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}-${p2(now.getHours())}${p2(now.getMinutes())}${p2(now.getSeconds())}`;
+  for (const file of document.getElementById("files").files) {
+    const d = document.createElement("div"), line = document.createElement("div"), bar = document.createElement("progress"); bar.max = 1; bar.value = 0;
+    d.append(line, bar); log.append(d);
+    try {
+      const s = await uploadOne(file, name, bar, line); line.textContent = `${file.name}: ${s.text}`;
+      if (s.id && !uploaded.includes(s.id)) uploaded.push(s.id);
+      await refresh();
+    } catch (e) { line.textContent = `${file.name}: ${TXT.failed} ${e.message}`; line.style.color = "#b3261e"; }
+  }
+};
+</script>
+{% endblock %}
