@@ -4,7 +4,7 @@
  {% if viewer %}<a class="btn primary" target="_blank" rel="noopener" href="{{ viewer }}">{{ icon('open') }}{{ t('Open') }}</a>{% endif %}
  <a class="btn" href="/f/{{ f.id }}/{{ f.name|urlencode }}">{{ icon('download') }}{{ t('Download') }}</a>
  <button class="btn" hx-post="/files/{{ f.id }}/share" hx-target="#share-{{ f.id }}" hx-vals='{"hours": 168}'>{{ icon('share') }}{{ t('Share link') }}</button>
- {% if can_delete %}<button class="btn danger" hx-post="/file-panel/{{ f.id }}/delete" hx-target="#file-panel" hx-swap="innerHTML"
+ {% if can_delete %}<button class="btn danger" hx-post="/file-panel/{{ f.id }}/delete" hx-vals='{"sha256": "{{ f.sha256 }}"}' hx-target="#file-panel" hx-swap="innerHTML"
   hx-confirm="{{ t('Delete {name} and anything derived from it? This cannot be undone.', name=f.name) }}">{{ t('Delete') }}</button>{% endif %}</span></div>
 <div id="share-{{ f.id }}"></div>
 {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}

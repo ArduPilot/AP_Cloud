@@ -179,6 +179,17 @@ def test_merge_drops_a_file_the_owner_already_has(env):
         assert sorted(db.scalars(select(File.path).where(File.vehicle_id == real))) == ["Real/a.txt", "Real/c.txt"]
 
 
+def test_stale_delete_does_not_remove_another_file(env):
+    env.upload(any_token(env), "Plane1", "a.txt", b"one")
+    admin = env.login(env.user("admin"))
+    with env.sf() as db:
+        fid = db.scalar(select(File.id).where(File.path == "Plane1/a.txt"))
+    r = admin.post(f"/file-panel/{fid}/delete", data={"csrf": admin.csrf, "sha256": "0" * 64})
+    assert r.status_code == 409
+    with env.sf() as db:
+        assert db.get(File, fid) is not None
+
+
 def test_deleting_the_last_file_of_a_flight_removes_the_flight(env):
     env.upload(any_token(env), "Plane1", "d/1.BIN", (FIXTURES / "short.bin").read_bytes())
     env.worker().drain(60)

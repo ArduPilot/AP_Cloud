@@ -304,6 +304,8 @@ def _ingest_outputs(db, storage, settings, registry, job, proc, vehicle, file, o
         sha = filesvc.sha256_file(p)
         meta = dict((result.get("output_metadata") or {}).get(rel, {}))
         flight_id = output_flights.get(rel, file.flight_id)
+        if rel in output_flights:
+            meta["own_flight"] = True  # given its own flight: it does not follow the input's later moves
         filesvc.ingest_path(
             db, storage, settings, registry, vehicle=vehicle, path=f"{stem_dir}/{rel}", src=p, size=size,
             sha256=sha, uploader=f"processor:{proc.name}", metadata=meta, parent_ids=[file.id],

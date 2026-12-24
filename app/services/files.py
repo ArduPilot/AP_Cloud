@@ -296,7 +296,7 @@ def auto_place(db: Session, f: File, flight_id: int) -> None:
     if old != flight_id and "/" in f.path:
         pre = f.path.rsplit("/", 1)[0] + "/.derived/" + f.name + "/"
         for k in db.scalars(select(File).where(File.vehicle_id == f.vehicle_id, File.path.startswith(pre, autoescape=True))):
-            if k.flight_id == old:
+            if k.path.startswith(pre) and k.flight_id == old and not k.meta.get("own_flight"):  # LIKE ignores case
                 k.flight_id = flight_id
 
 

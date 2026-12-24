@@ -199,9 +199,11 @@ def file_job_rerun(file_id: int, job_id: int, request: Request, user: User = Dep
 
 
 @router.post("/file-panel/{file_id}/delete", response_class=HTMLResponse, dependencies=[Depends(csrf_protect)])
-def file_panel_delete(file_id: int, request: Request, user: User = Depends(require_admin),
+def file_panel_delete(file_id: int, request: Request, sha256: str = Form(""), user: User = Depends(require_admin),
                       db: Session = Depends(get_db)):
     f = file_or_404(db, file_id)
+    if sha256 and sha256 != f.sha256:  # the panel is stale: this id now names another file
+        raise HTTPException(409, "That file has changed. Reload the page.")
     name, vehicle, flight_id = f.name, f.vehicle, f.flight_id
     keys = filesvc.delete_file(db, request.app.state.storage, f)
     vehiclesvc.drop_if_empty_pending(db, vehicle)
