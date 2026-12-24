@@ -28,7 +28,7 @@ class UTCDateTime(TypeDecorator):
     def process_result_value(self, value, dialect):
         if value is not None and value.tzinfo is None:
             value = value.replace(tzinfo=timezone.utc)
-        return value
+        return value.astimezone(timezone.utc) if value is not None else None  # PostgreSQL returns the session zone
 
 
 ROLES = ("admin", "member", "viewer")

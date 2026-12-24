@@ -152,11 +152,9 @@ def file_panel_save(file_id: int, request: Request, vehicle: str = Form(""), new
                     raise filemove.MoveError(f"You can only move files between vehicles you manage; {v.name} belongs to someone else.")
         elif f.vehicle.status != "pending" and not auth.can_manage_vehicle(user, f.vehicle):
             raise filemove.MoveError(f"You can only change files of vehicles you manage; {f.vehicle.name} belongs to someone else.")
-        if flight.strip().lower() == "new":  # chosen now, so a flight made meanwhile is never joined by mistake
-            number = (db.scalar(select(func.max(Flight.id))) or 0) + 1
-        else:
-            number = filemove.parse_flight_number(flight)
-        filemove.update_file(db, request.app.state.settings, f, target, folder, number)
+        is_new = flight.strip().lower() == "new"  # made now, so a flight made meanwhile is never joined by mistake
+        number = None if is_new else filemove.parse_flight_number(flight)
+        filemove.update_file(db, request.app.state.settings, f, target, folder, number, new_flight=is_new)
         db.commit()
     except filemove.MoveError as e:
         db.rollback()

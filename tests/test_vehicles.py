@@ -781,6 +781,11 @@ def test_a_file_can_be_given_a_flight_number_that_does_not_exist_yet(env):
     with env.sf() as db:
         fl = db.get(Flight, 42)
         assert fl is not None and fl.vehicle_id == vid and db.get(File, fid).flight_id == 42
+    r = admin.post(f"/file-panel/{fid}/save", data={"csrf": admin.csrf, "vehicle": str(vid), "folder": "d", "flight": "new"})
+    assert "Saved." in r.text
+    with env.sf() as db:
+        nf = db.get(File, fid).flight_id
+        assert nf is not None and nf > 42 and db.get(Flight, nf).vehicle_id == vid
     # the dashboard and vehicle pages open the Files page on that file
     assert grid_rows(admin.get("/?period=all").text, "dash-files")[0]["url"].startswith("/files?file=")
     cfg = grid_config(admin.get(f"/vehicles/{vid}").text, "vehicle-files")

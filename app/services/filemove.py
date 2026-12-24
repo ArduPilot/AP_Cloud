@@ -1,7 +1,7 @@
 """Editing a file's vehicle, folder and flight."""
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -48,7 +48,7 @@ def _place(db: Session, f: File, vehicle: Vehicle, path: str, *, strict: bool) -
 
 
 def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, folder: str,
-                flight_id: int | None) -> None:
+                flight_id: int | None, new_flight: bool = False) -> None:
     """Give ``file`` a new vehicle, folder (below the vehicle) and/or flight.
 
     Files derived from it follow it. Moving a file to another vehicle while leaving it in its flight moves the
@@ -61,10 +61,10 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
         raise MoveError("That is not a valid folder name.") from e
     old_vehicle, old_flight = db.get(Vehicle, file.vehicle_id), file.flight
     flight = None
-    if flight_id is not None:
-        if not 0 < flight_id < 1_000_000_000:
+    if new_flight or flight_id is not None:
+        if flight_id is not None and not 0 < flight_id < 1_000_000_000:
             raise MoveError("The flight number must be a positive number.")
-        flight = db.get(Flight, flight_id)
+        flight = None if new_flight else db.get(Flight, flight_id)
         if flight is None:  # any number may be used: this makes that flight, for this vehicle
             m = file.meta or {}
             flight = Flight(id=flight_id, vehicle_id=vehicle.id, start_utc=filesvc.parse_utc(m.get("start_utc")),
@@ -73,6 +73,9 @@ def update_file(db: Session, settings: Settings, file: File, vehicle: Vehicle, f
                             | ({"autopilot": m["autopilot"]} if isinstance(m.get("autopilot"), dict) else {}))
             db.add(flight)
             db.flush()
+            if db.get_bind().dialect.name == "postgresql":  # an explicit id does not advance the sequence
+                db.execute(text("SELECT setval(pg_get_serial_sequence('flights', 'id'), (SELECT max(id) FROM flights))"))
+            flight_id = flight.id
     changed_vehicle = vehicle.id != file.vehicle_id
     whole_flight = changed_vehicle and old_flight is not None and flight_id == old_flight.id
     # a flight made for a pending (not yet confirmed) vehicle may be claimed by a real one: it comes along
